@@ -1,10 +1,11 @@
 /**
  * DocGen for Android (android-app/, the Play Store app) on the website: the home page section (#android-app) and
  * the banner on /mobile. The link comes from Admin → Website → DocGen for Android (Google Play or an APK);
- * without one the button reads "Coming soon on Google Play".
+ * without one it is the app's Google Play page (PLAY_STORE_URL, package in.reynrel.docgen).
  */
 
 import Icon from '../../components/Icons.jsx';
+import { PLAY_STORE_URL } from '../../constants.js';
 
 export const ANDROID_FREE = { documents: 20, payments: 20, parties: 20 };
 
@@ -19,15 +20,9 @@ const POINTS = [
   ['refresh', 'Premium any time', 'No limits and no ads, and DocGen on your computer too. Everything you made stays on your phone.'],
 ];
 
-/** "Get it on Google Play" (or the APK link), or a "Coming soon" badge. */
-export function AndroidAppButton({ url, className = 'btn btn-primary btn-lg' }) {
-  if (!url) {
-    return (
-      <span className="play-soon" data-testid="android-soon">
-        <Icon name="phone" size={18} /> Coming soon on Google Play
-      </span>
-    );
-  }
+/** "Get it on Google Play" (the Play Store page, or the admin's own link, e.g. an APK). */
+export function AndroidAppButton({ url: adminUrl, className = 'btn btn-primary btn-lg' }) {
+  const url = adminUrl || PLAY_STORE_URL;
   const play = /play\.google\.com/.test(url);
   return (
     <a className={className} href={url} target="_blank" rel="noopener noreferrer" data-testid="android-get">
@@ -67,9 +62,9 @@ export function AndroidAppSection({ url }) {
         </p>
       </div>
       <div className="phone-shots three">
-        <img src="/screenshots/android-home.png" alt="DocGen for Android: Home" loading="lazy" />
-        <img src="/screenshots/android-ledger.png" alt="A customer's ledger with Given, Received and Send reminder" loading="lazy" />
-        <img src="/screenshots/android-reports.png" alt="Reports in DocGen for Android" loading="lazy" />
+        <img src="/screenshots/android-home.png" width="390" height="844" decoding="async" alt="DocGen for Android: Home" loading="lazy" />
+        <img src="/screenshots/android-ledger.png" width="390" height="844" decoding="async" alt="A customer's ledger with Given, Received and Send reminder" loading="lazy" />
+        <img src="/screenshots/android-reports.png" width="390" height="844" decoding="async" alt="Reports in DocGen for Android" loading="lazy" />
       </div>
     </section>
   );

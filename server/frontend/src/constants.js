@@ -22,3 +22,9 @@ export const SUPPORT_TOPICS = [
   { value: 'account_delete', label: 'Delete my account' },
   { value: 'other', label: 'Something else' },
 ];
+
+/** The website's public address (canonical links, structured data). The server passes its own address when rendering. */
+export const SITE_URL = 'https://reynrel.in';
+
+/** DocGen for Android on Google Play (applicationId in android-app/android/app/build.gradle.kts). */
+export const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=in.reynrel.docgen';

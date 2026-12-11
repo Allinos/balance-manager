@@ -185,7 +185,7 @@ try {
     check(text.includes('free to start') && text.includes('20 documents, 20 payments and 20 customers & vendors') && text.includes('Free account, PIN lock') && text.includes('Customer ledger') && text.includes('Reminders by WhatsApp or SMS') && text.includes('Retail bills & receipts') && text.includes('Reports & Home cards') && text.includes('Premium any time') &&
         (await android.locator('img[src="/screenshots/android-ledger.png"]').count()) === 1,
       'home: DocGen for Android section — free account and PIN, ledger, WhatsApp / SMS reminders, retail bills and receipts, reports, Premium');
-    check((await page.getByTestId('android-soon').count()) === 1 && (await page.getByTestId('android-get').count()) === 0, 'no Play Store link set yet: "Coming soon on Google Play"');
+    check((await page.getByTestId('android-get').getAttribute('href')) === 'https://play.google.com/store/apps/details?id=in.reynrel.docgen' && (await page.getByTestId('android-soon').count()) === 0, 'no link set by the admin: "Get it on Google Play" opens the app\'s Play Store page (in.reynrel.docgen)');
     check((await page.getByTestId('hero-android').getAttribute('href')) === '#android-app', 'hero: "Free Android app" button jumps to the section');
     check((await page.getByTestId('faq').textContent()).includes('Is there a free Android app?'), 'FAQ: Is there a free Android app?');
     for (const img of await android.locator('img').evaluateAll((els) => els.map((e) => e.getAttribute('src')))) {
@@ -380,8 +380,8 @@ try {
   check((await page.getByTestId('install-mobile').getAttribute('href')) === '/app/?install=1' && (await page.getByTestId('install-qr').count()) === 1,
     'mobile page: install button and QR code for the phone');
   await page.getByTestId('android-banner').waitFor();
-  check((await page.getByTestId('android-banner').textContent()).includes('free to start') && (await page.getByTestId('android-banner').getByTestId('android-soon').count()) === 1,
-    'mobile page: DocGen for Android banner (coming soon until the Play Store link is set)');
+  check((await page.getByTestId('android-banner').textContent()).includes('free to start') && (await page.getByTestId('android-banner').getByTestId('android-get').getAttribute('href')).includes('id=in.reynrel.docgen'),
+    'mobile page: DocGen for Android banner with the Google Play link');
   const guide = page.getByTestId('android-guide');
   check((await guide.locator('figure').count()) === 4 && (await guide.textContent()).includes('Install and create shortcut'), 'mobile page: Android install guide in 4 steps with pictures');
   const stepImg = await fetch(`${base}/install/android-1-menu.jpg`);
@@ -419,7 +419,7 @@ try {
   const offerRes = await fetch(`${base}/offer`);
   check(offerRes.status === 200 && /noindex/.test(offerRes.headers.get('x-robots-tag') || ''), 'offer page is served with X-Robots-Tag: noindex (kept out of search results)');
   // React marks the edge between two text pieces with <!-- -->; the page address appears only in the canonical / og:url tags.
-  const offerHtml = (await offerRes.text()).replace(/<!-- -->/g, '').replace(/<link rel="canonical"[^>]*>|<meta property="og:url"[^>]*>/g, '');
+  const offerHtml = (await offerRes.text()).replace(/<!-- -->/g, '').replace(/<link rel="canonical"[^>]*>|<meta (property|name)="(og:url|og:image|twitter:image)"[^>]*>|<script type="application\/ld\+json">.*?<\/script>/g, '');
   check(offerHtml.includes('Create invoices, quotations &amp; business documents in under a minute') && offerHtml.includes('Download – ₹1,250') && offerHtml.includes('₹1,500')
     && offerHtml.includes('id="boot-site"') && !/127\.0\.0\.1|localhost|taking long/.test(offerHtml),
     'the offer page HTML itself has the headline, price and Download button (shows before the app loads); no developer message');
@@ -462,6 +462,76 @@ try {
   const offerHead = await fetch(`${base}/offer`);
   check(offerHead.headers.get('x-robots-tag') === 'noindex, nofollow' && (await offerHead.text()).includes('<meta name="robots" content="noindex, nofollow"'), 'the ad page stays out of search results');
   check(sitemapXml.includes(`<loc>${base}/partners<`) && sitemapXml.includes(`<loc>${base}/partner-terms<`), 'sitemap lists the Partnership page and the partner terms');
+
+  console.log('Articles, Free Download and search-engine details');
+  const articleEntries = [...sitemapXml.matchAll(/<loc>([^<]*\/articles\/(?!category\/)[^<]+)<\/loc>(<lastmod>\d{4}-\d\d-\d\d<\/lastmod>)?/g)];
+  const articleUrls = articleEntries.map((m) => m[1]);
+  check(sitemapXml.includes(`<loc>${base}/articles<`) && sitemapXml.includes(`<loc>${base}/free-download<`) && articleUrls.length > 0 && articleEntries.every((m) => m[2]) && sitemapXml.includes(`${base}/articles/category/`),
+    `sitemap lists /articles, the category pages, /free-download and ${articleUrls.length} articles with their last-modified date`);
+  const homeLd = JSON.parse(homeHtml.match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1])['@graph'];
+  const softwareLd = homeLd.find((n) => n['@type'] === 'SoftwareApplication');
+  check(['Organization', 'WebSite', 'SoftwareApplication'].every((t) => homeLd.some((n) => n['@type'] === t)) && softwareLd.applicationCategory === 'BusinessApplication' && softwareLd.offers.lowPrice === '1250.00'
+    && !homeHtml.includes('aggregateRating') && homeHtml.includes('og:image') && homeHtml.includes('twitter:card') && homeHtml.includes('<html lang="en-IN">') && homeHtml.includes('name="theme-color"'),
+    'home page: Organization, WebSite and SoftwareApplication (real prices, no ratings) structured data, share image, lang and theme-color');
+  // An article without JavaScript: its own title, description, canonical, Open Graph and structured data.
+  const noJs2 = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
+  const nj2 = await noJs2.newPage();
+  const firstArticle = articleUrls[0];
+  const articleRes = await nj2.goto(firstArticle);
+  const articleHtml = await articleRes.text();
+  const articleLd = JSON.parse(articleHtml.match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1])['@graph'];
+  const art = articleLd.find((n) => n['@type'] === 'Article');
+  check(articleRes.status() === 200 && (await nj2.locator('h1').count()) === 1 && (await nj2.getByTestId('article-body').innerText()).length > 1000 && art && art.headline && art.datePublished
+    && articleLd.some((n) => n['@type'] === 'BreadcrumbList') && articleHtml.includes(`<link rel="canonical" href="${firstArticle}"`) && articleHtml.includes('<meta property="og:type" content="article"')
+    && (await nj2.title()).includes(art.headline.replace(/…$/, '').slice(0, 30)),
+    `an article renders without JavaScript with one H1, its text, canonical address and Article + BreadcrumbList structured data (${firstArticle.replace(base, '')})`);
+  check((await nj2.getByTestId('article-related').locator('[data-testid=article-card]').count()) >= 1 && (await nj2.getByTestId('article-cta-download').getAttribute('href')) === '/free-download' && (await nj2.locator('.breadcrumbs').count()) === 1,
+    'article page: breadcrumbs, related articles and a Free Download box');
+  let withFaq = 0;
+  for (const u of articleUrls) if ((await (await fetch(u)).text()).includes('"@type":"FAQPage"')) withFaq += 1;
+  check(withFaq > 0, `articles with a "Frequently asked questions" section carry FAQPage structured data (${withFaq} of ${articleUrls.length})`);
+  const missingRes = await fetch(`${base}/articles/no-such-article`);
+  const missingHtml = await missingRes.text();
+  check(missingRes.status === 404 && missingHtml.includes('noindex') && missingHtml.includes('This page could not be found') && (await fetch(`${base}/no-such-page`)).status === 404,
+    'unknown articles and pages: "Page not found" with status 404 and noindex');
+  check((await fetch(`${base}/privacy-policy`, { redirect: 'manual' })).headers.get('location').endsWith('/privacy'), '/privacy-policy (Play Console address) redirects to the Privacy Policy');
+  // Free Download page before anything is uploaded: "coming soon", also without JavaScript.
+  await nj2.goto(`${base}/free-download`);
+  check((await nj2.getByTestId('free-download-soon').count()) === 1 && (await nj2.locator('h1').innerText()).includes('free for 30 days') && (await nj2.getByTestId('free-download-notify').getAttribute('href')) === '/support',
+    '/free-download without a trial upload: "coming soon — leave your email or phone in Help & Support"');
+  await noJs2.close();
+  // With JavaScript: /articles (search, categories), an article, and the footer link to Free Download.
+  const reader = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  await routePixel(reader);
+  const rd = await reader.newPage();
+  await rd.goto(`${base}/articles`);
+  await rd.getByTestId('article-list').waitFor();
+  const articleCount = await rd.getByTestId('article-card').count();
+  check(articleCount === articleUrls.length && (await rd.locator('h1').count()) === 1 && (await rd.getByTestId('article-categories').locator('a').count()) > 1, `/articles lists all ${articleCount} articles with category filters`);
+  const firstTitle = (await rd.getByTestId('article-card').first().locator('h2').innerText()).trim();
+  await rd.getByTestId('article-search').fill(firstTitle.split(/\s+/).slice(0, 3).join(' '));
+  check((await rd.getByTestId('article-card').count()) >= 1 && (await rd.getByTestId('article-card').count()) <= articleCount && (await rd.getByTestId('article-card').first().innerText()).includes(firstTitle), 'article search finds an article by its title');
+  await rd.getByTestId('article-search').fill('zzzz-no-such-words');
+  await rd.getByTestId('articles-empty').waitFor();
+  check(true, 'article search: friendly message when nothing matches');
+  await rd.getByTestId('article-categories').locator('a').nth(1).click();
+  await rd.waitForURL(/\/articles\/category\//);
+  await rd.getByTestId('article-card').first().waitFor();
+  check((await rd.getByTestId('article-card').count()) < articleCount && (await rd.getByTestId('article-search').inputValue()) === '', 'category chip opens its category page (a fresh list)');
+  await rd.getByTestId('article-card').first().locator('h2 a').click();
+  await rd.getByTestId('article-title').waitFor();
+  check((await rd.getByTestId('article-body').innerText()).length > 1000 && (await rd.title()).length > 10, 'an article opens from the list');
+  await rd.screenshot({ path: path.join(shots, '15-article.png') });
+  const resources = rd.getByTestId('footer-resources');
+  check((await resources.locator('a').count()) >= 4 && (await resources.locator('a[href^="/articles/"]').count()) >= 3, 'footer: Resources with Articles, the latest articles and Free Download');
+  await rd.getByTestId('footer-free-download').click();
+  await rd.getByTestId('free-download-page').waitFor();
+  check(rd.url().endsWith('/free-download') && (await rd.getByTestId('free-download-soon').count()) === 1 && (await rd.getByTestId('free-android').getAttribute('href')).includes('in.reynrel.docgen'),
+    'footer "Free Download" opens /free-download: coming soon, with the Android app and DocGen Mobile');
+  await rd.goto(base);
+  await rd.getByTestId('insights').waitFor();
+  check((await rd.getByTestId('insight-card').count()) === 3, 'home page: an "Insights" band with the 3 latest articles');
+  await reader.close();
 
   console.log('Partner programme: Partnership page → apply (terms) → approval → link');
   const partnerCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -902,6 +972,27 @@ try {
   await page.getByTestId('save-downloads').click();
   await page.getByText('Downloads updated').last().waitFor();
   check((await meeraDownloads()) === 'windows macos linux mobile', 'macOS and the mobile app offered again');
+
+  // Free trial: a separate public installer for /free-download — the licensed installers stay private.
+  const trialExe = path.join(dataDir, 'DocGen_Trial_30-days_x64-setup.exe');
+  fs.writeFileSync(trialExe, Buffer.alloc(3000, 3));
+  await page.getByTestId('upload-trial-windows').setInputFiles(trialExe);
+  await page.getByTestId('admin-trial-windows').getByText('DocGen_Trial_30-days_x64-setup.exe').waitFor();
+  check((await page.getByTestId('admin-download-trial').textContent()).includes('On the website'), 'admin uploads the Windows free trial in Downloads → Free trial');
+  await shot('11b-downloads-trial');
+  {
+    const visitor = await browser.newContext({ viewport: { width: 1280, height: 860 }, acceptDownloads: true });
+    await routePixel(visitor);
+    const v = await visitor.newPage();
+    await v.goto(`${base}/free-download`);
+    await v.getByTestId('free-tile-windows').waitFor();
+    check((await v.getByTestId('free-download-soon').count()) === 0 && (await v.getByTestId('free-tile-windows').textContent()).includes('DocGen_Trial_30-days_x64-setup.exe'), 'the trial appears on /free-download at once');
+    const [trialDl] = await Promise.all([v.waitForEvent('download'), v.getByTestId('free-download-windows').click()]);
+    check(trialDl.suggestedFilename() === 'DocGen_Trial_30-days_x64-setup.exe', 'anyone can download the free trial (no sign-in)');
+    check((await fetch(`${base}/api/free-download/macos`)).status === 404 && (await (await fetch(`${base}/api/free-download`)).json()).files.map((f) => f.platform).join() === 'windows',
+      'only the trial is public: the licensed macOS installer is not offered on /free-download');
+    await visitor.close();
+  }
 
   await page.getByTestId('nav-app-settings').click();
   await page.getByTestId('config-interval').fill('15');

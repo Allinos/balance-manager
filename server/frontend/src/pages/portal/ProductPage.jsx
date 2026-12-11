@@ -12,6 +12,7 @@ import { SiteFooter, SiteHeader } from '../../App.jsx';
 import { ProblemSection } from './Pitch.jsx';
 import { DocTypes, IntroVideo, SavedOnce } from './Showcase.jsx';
 import { AndroidAppSection } from './AndroidApp.jsx';
+import ARTICLE_INDEX from 'virtual:article-index';
 
 const FEATURES = [
   ['file', 'GST invoices in a minute', 'Tax invoices, quotations, challans, credit notes, receipts and more — HSN, CGST, SGST and IGST worked out for you.'],
@@ -131,7 +132,7 @@ function Video({ video }) {
   );
 }
 
-function AppFrame({ src, alt }) {
+function AppFrame({ src, alt, eager = false }) {
   return (
     <div className="app-frame">
       <div className="app-frame-bar">
@@ -139,7 +140,61 @@ function AppFrame({ src, alt }) {
         <i />
         <i />
       </div>
-      <img src={src} alt={alt} loading="lazy" />
+      {/* The bundled screenshots are 1280 × 820; width/height keep the space reserved while the image loads. */}
+      <img src={src} alt={alt} width="1280" height="820" {...(eager ? { fetchPriority: 'high' } : { loading: 'lazy', decoding: 'async' })} />
+    </div>
+  );
+}
+
+const shortDate = (iso) => (iso ? new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '');
+
+/** "Insights": the 3 newest articles, and links to a few more guides (Articles: src/content/articles). */
+function Insights() {
+  if (!ARTICLE_INDEX.length) return null;
+  // The newest article of three different categories (then the newest of any), and links to six more.
+  const latest = [];
+  for (const a of ARTICLE_INDEX) if (latest.length < 3 && !latest.some((l) => l.category === a.category)) latest.push(a);
+  for (const a of ARTICLE_INDEX) if (latest.length < 3 && !latest.includes(a)) latest.push(a);
+  const more = ARTICLE_INDEX.filter((a) => !latest.includes(a)).slice(0, 6);
+  return (
+    <div className="lp-band">
+      <section className="lp-section insights" id="insights" data-testid="insights">
+        <div className="lp-head">
+          <span className="lp-eyebrow">Insights</span>
+          <h2 className="lp-title">Guides for running a small business</h2>
+          <p className="lp-lead">Invoices, quotations, GST and business letters — explained simply, with formats you can use.</p>
+        </div>
+        <div className="article-grid">
+          {latest.map((a) => (
+            <article key={a.slug} className="article-card" data-testid="insight-card">
+              <span className="article-card-cat">{a.category}</span>
+              <h3 className="article-card-title">
+                <Link to={`/articles/${a.slug}`}>{a.title}</Link>
+              </h3>
+              {a.description && <p>{a.description}</p>}
+              <span className="article-meta">
+                <time dateTime={a.updated || a.date}>{shortDate(a.updated || a.date)}</time> · {a.readingTime} min read
+              </span>
+            </article>
+          ))}
+        </div>
+        {more.length > 0 && (
+          <p className="insights-more">
+            <strong>More guides:</strong>{' '}
+            {more.map((a, i) => (
+              <span key={a.slug}>
+                {i > 0 && ' · '}
+                <Link to={`/articles/${a.slug}`}>{a.title}</Link>
+              </span>
+            ))}
+          </p>
+        )}
+        <div className="center">
+          <Link className="btn" to="/articles" data-testid="insights-all">
+            All articles &amp; guides →
+          </Link>
+        </div>
+      </section>
     </div>
   );
 }
@@ -389,8 +444,8 @@ export default function ProductPage() {
             </div>
           </div>
           <div className="hero-visual">
-            {shots[0] && <AppFrame src={shots[0].url} alt={shots[0].caption || 'DocGen'} />}
-            {data.mobileAvailable && <img className="hero-phone" src="/screenshots/mobile-dashboard.png" alt="DocGen Mobile" />}
+            {shots[0] && <AppFrame src={shots[0].url} alt={shots[0].caption || 'DocGen'} eager />}
+            {data.mobileAvailable && <img className="hero-phone" src="/screenshots/mobile-dashboard.png" alt="DocGen Mobile dashboard on a phone" width="780" height="1688" />}
           </div>
         </section>
 
@@ -492,8 +547,8 @@ export default function ProductPage() {
               </div>
             </div>
             <div className="phone-shots">
-              <img src="/screenshots/mobile-dashboard.png" alt="DocGen Mobile dashboard" />
-              <img src="/screenshots/mobile-invoice.png" alt="Invoice on DocGen Mobile" />
+              <img src="/screenshots/mobile-dashboard.png" alt="DocGen Mobile dashboard" width="780" height="1688" loading="lazy" decoding="async" />
+              <img src="/screenshots/mobile-invoice.png" alt="Invoice on DocGen Mobile" width="780" height="1688" loading="lazy" decoding="async" />
             </div>
           </section>
         )}
@@ -506,6 +561,8 @@ export default function ProductPage() {
 
         <Faq />
 
+        <Insights />
+
         <section className="lp-section final-cta">
           <h2 className="lp-title">Start sending professional documents today</h2>
           <p className="lp-lead">
@@ -515,6 +572,9 @@ export default function ProductPage() {
             <a className="btn btn-primary btn-lg" href="#pricing">
               See pricing
             </a>
+            <Link className="btn btn-lg" to="/free-download" data-testid="home-free-download">
+              Free Download
+            </Link>
             <Link className="btn btn-lg" to="/support">
               Help &amp; Support
             </Link>

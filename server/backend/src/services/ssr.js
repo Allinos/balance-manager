@@ -21,33 +21,79 @@ export function loadRenderer(portalDist) {
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-/** Put the page's own <title>, description and canonical address into index.html. */
-export function withHead(html, { title, description, canonical, noindex }) {
+/** Size of the default link-preview picture (frontend/public/og-image.png). */
+export const OG_IMAGE = { path: '/og-image.png', width: 1200, height: 630, alt: 'DocGen — GST invoices, quotations and business documents software' };
+
+/**
+ * Put the page's own head into index.html: <title>, description, canonical address, robots, Open Graph and Twitter
+ * card tags (with the default share picture) and the page's structured data (JSON-LD).
+ * @param {object} head  { title, description, canonical, noindex, origin, og: { type, publishedTime, modifiedTime, section, tags }, jsonLd }
+ */
+export function withHead(html, { title, description, canonical, noindex, origin, og = {}, jsonLd }) {
   let out = html;
   if (title) out = out.replace(/<title>[\s\S]*?<\/title>/, `<title>${esc(title)}</title>`);
   if (description) out = out.replace(/<meta name="description" content="[^"]*"\s*\/?>/, `<meta name="description" content="${esc(description)}" />`);
+  const image = origin ? `${origin}${OG_IMAGE.path}` : '';
+  const meta = (attr, key, value) => value && `<meta ${attr}="${key}" content="${esc(value)}" />`;
   const extra = [
-    canonical && `<link rel="canonical" href="${esc(canonical)}" />`,
-    noindex && '<meta name="robots" content="noindex, nofollow" />',
-    title && `<meta property="og:title" content="${esc(title)}" />`,
-    description && `<meta property="og:description" content="${esc(description)}" />`,
-    canonical && `<meta property="og:url" content="${esc(canonical)}" />`,
-    '<meta property="og:type" content="website" />',
+    canonical && !noindex && `<link rel="canonical" href="${esc(canonical)}" />`,
+    noindex ? '<meta name="robots" content="noindex, nofollow" />' : '<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />',
+    meta('property', 'og:site_name', 'DocGen'),
+    meta('property', 'og:locale', 'en_IN'),
+    meta('property', 'og:type', og.type || 'website'),
+    meta('property', 'og:title', title),
+    meta('property', 'og:description', description),
+    canonical && meta('property', 'og:url', canonical),
+    meta('property', 'og:image', image),
+    image && meta('property', 'og:image:width', String(OG_IMAGE.width)),
+    image && meta('property', 'og:image:height', String(OG_IMAGE.height)),
+    image && meta('property', 'og:image:alt', OG_IMAGE.alt),
+    meta('property', 'article:published_time', og.publishedTime),
+    meta('property', 'article:modified_time', og.modifiedTime),
+    meta('property', 'article:section', og.section),
+    ...(og.tags || []).slice(0, 6).map((t) => meta('property', 'article:tag', t)),
+    meta('name', 'twitter:card', 'summary_large_image'),
+    meta('name', 'twitter:title', title),
+    meta('name', 'twitter:description', description),
+    meta('name', 'twitter:image', image),
+    // A data block, not a script: allowed by the Content-Security-Policy. "<" is escaped so it cannot end the element.
+    jsonLd && `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>`,
   ].filter(Boolean);
   return out.replace('</head>', `    ${extra.join('\n    ')}\n  </head>`);
 }
 
-/** robots.txt: everything public may be read; panels and the API are not for search engines. */
+/** robots.txt: everything public may be read; panels, the API and the mobile app shell are not for search engines. */
 export const robotsTxt = (baseUrl) =>
-  ['User-agent: *', 'Allow: /', 'Disallow: /admin', 'Disallow: /account', 'Disallow: /api/', 'Disallow: /app/', 'Disallow: /r/', '', `Sitemap: ${baseUrl}/sitemap.xml`, ''].join('\n');
+  [
+    'User-agent: *',
+    'Allow: /',
+    'Disallow: /admin',
+    'Disallow: /account',
+    'Disallow: /partner$',
+    'Disallow: /api/',
+    'Disallow: /app/',
+    'Disallow: /r/',
+    'Disallow: /reset-password',
+    '',
+    `Sitemap: ${baseUrl}/sitemap.xml`,
+    '',
+  ].join('\n');
 
-/** sitemap.xml of the public pages. */
-export function sitemapXml(baseUrl, paths, lastmod) {
-  const urls = paths
-    .map((p) => `  <url><loc>${esc(baseUrl + (p === '/' ? '/' : p))}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}<changefreq>${p === '/' ? 'weekly' : 'monthly'}</changefreq><priority>${p === '/' ? '1.0' : p === '/buy' ? '0.8' : '0.5'}</priority></url>`)
+/**
+ * sitemap.xml of the public pages.
+ * @param {(string|{path: string, lastmod?: string})[]} entries  addresses, with the date they last changed where known
+ * @param {string} [lastmod]  date for entries without their own
+ */
+export function sitemapXml(baseUrl, entries, lastmod) {
+  const urls = entries
+    .map((e) => (typeof e === 'string' ? { path: e } : e))
+    .map(({ path: p, lastmod: own }) => {
+      const date = own || lastmod;
+      return `  <url><loc>${esc(baseUrl + (p === '/' ? '/' : p))}</loc>${date ? `<lastmod>${esc(date)}</lastmod>` : ''}</url>`;
+    })
     .join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 }
 
 /** The public pages when the renderer is not built (sitemap only). */
-export const DEFAULT_PATHS = ['/', '/buy', '/mobile', '/partners', '/support', '/contact', '/terms', '/privacy', '/shipping', '/refunds', '/delete-account', '/partner-terms'];
+export const DEFAULT_PATHS = ['/', '/buy', '/mobile', '/free-download', '/articles', '/partners', '/support', '/contact', '/terms', '/privacy', '/shipping', '/refunds', '/delete-account', '/partner-terms'];

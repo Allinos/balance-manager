@@ -17,7 +17,7 @@ import { pricesByPlan, saveProductPrices } from '../services/products.js';
 import { SUPPORT_STATUSES, SUPPORT_TOPICS, addMessage, publicRequest, requestMessages, setStatus } from '../services/support.js';
 import { reverseCommission } from '../services/partners.js';
 import { businessSchema, clearSiteCache, markPaid, publicClient, publicPayment, publicPlan } from './portal.js';
-import { DOWNLOAD_LABELS, PLATFORMS, getDownloadSettings, listInstallers, removeInstaller, saveDownloadSettings, storeInstaller } from '../services/downloads.js';
+import { DOWNLOAD_LABELS, PLATFORMS, getDownloadSettings, isPlatform, listInstallers, removeInstaller, saveDownloadSettings, storeInstaller } from '../services/downloads.js';
 
 const httpsUrl = z
   .string()
@@ -63,7 +63,8 @@ const planSchema = z
 
 const downloadSettingsSchema = z.object(
   Object.fromEntries(
-    ['windows', 'macos', 'linux', 'mobile'].map((k) => [k, z.object({ enabled: z.boolean(), url: httpsUrl.default('') })]),
+    // trialUrl: a link to the free-trial installer for /free-download (computers only).
+    ['windows', 'macos', 'linux', 'mobile'].map((k) => [k, z.object({ enabled: z.boolean(), url: httpsUrl.default(''), ...(k === 'mobile' ? {} : { trialUrl: httpsUrl.default('') }) })]),
   ),
 );
 
@@ -817,7 +818,7 @@ export function adminRoutes(knex) {
   });
   const platformParam = (req) => {
     const platform = String(req.params.platform);
-    if (!PLATFORMS[platform]) throw new ApiError(400, 'UNKNOWN_PLATFORM', 'Choose Windows, macOS or Linux.');
+    if (!isPlatform(platform)) throw new ApiError(400, 'UNKNOWN_PLATFORM', 'Choose Windows, macOS or Linux.');
     return platform;
   };
 
@@ -825,6 +826,7 @@ export function adminRoutes(knex) {
     const { config: appConfig } = await getAppConfig(knex);
     res.json({
       installers: listInstallers(),
+      trialInstallers: listInstallers({ trial: true }),
       platforms: Object.entries(PLATFORMS).map(([id, p]) => ({ id, label: p.label, extensions: p.extensions })),
       settings: await getDownloadSettings(knex),
       labels: DOWNLOAD_LABELS,
@@ -841,7 +843,9 @@ export function adminRoutes(knex) {
     res.json({ settings });
   });
 
-  r.post('/downloads/:platform', ownerOnly, installerUpload.single('file'), async (req, res) => {
+  /** Upload an installer: the licensed one (customers), or with `trial` the public free trial (/free-download). */
+  const uploadInstaller = (trial) => async (req, res) => {
+    if (!isPlatform(String(req.params.platform)) && req.file) fs.rmSync(req.file.path, { force: true });
     const platform = platformParam(req);
     if (!req.file) throw new ApiError(400, 'INVALID_FILE', 'Choose the installer file to upload.');
     const ext = path.extname(req.file.originalname).toLowerCase();
@@ -849,17 +853,21 @@ export function adminRoutes(knex) {
       fs.rmSync(req.file.path, { force: true });
       throw new ApiError(400, 'INVALID_FILE', `A ${PLATFORMS[platform].label} installer must be ${PLATFORMS[platform].extensions.join(', ')}.`);
     }
-    const installer = storeInstaller(platform, req.file.path, req.file.originalname);
-    await log(req, 'download.upload', 'download', null, { platform, fileName: installer.fileName, size: installer.size });
+    const installer = storeInstaller(platform, req.file.path, req.file.originalname, { trial });
+    await log(req, trial ? 'download.trial_upload' : 'download.upload', 'download', null, { platform, fileName: installer.fileName, size: installer.size });
     res.status(201).json({ installer });
-  });
-
-  r.delete('/downloads/:platform', ownerOnly, async (req, res) => {
+  };
+  const deleteInstaller = (trial) => async (req, res) => {
     const platform = platformParam(req);
-    removeInstaller(platform);
-    await log(req, 'download.delete', 'download', null, { platform });
+    removeInstaller(platform, { trial });
+    await log(req, trial ? 'download.trial_delete' : 'download.delete', 'download', null, { platform });
     res.status(204).end();
-  });
+  };
+  /** Free trial (public, shown on /free-download): a separate installer per platform — never the licensed one. */
+  r.post('/downloads/free-trial/:platform', ownerOnly, installerUpload.single('file'), uploadInstaller(true));
+  r.delete('/downloads/free-trial/:platform', ownerOnly, deleteInstaller(true));
+  r.post('/downloads/:platform', ownerOnly, installerUpload.single('file'), uploadInstaller(false));
+  r.delete('/downloads/:platform', ownerOnly, deleteInstaller(false));
 
   // ----------------------------------------------------------- audit log
   r.get('/audit', auth, async (req, res) => {

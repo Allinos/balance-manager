@@ -4,6 +4,7 @@ import { clientApi, adminApi, partnerApi, session } from './api.js';
 import { DialogProvider, Spinner, ToastProvider } from './components/ui.jsx';
 import Icon from './components/Icons.jsx';
 import { SUPPORT_EMAIL } from './constants.js';
+import ARTICLE_INDEX from 'virtual:article-index';
 import { track } from './pixel.js';
 import ProductPage from './pages/portal/ProductPage.jsx';
 import CheckoutPage from './pages/portal/Checkout.jsx';
@@ -11,6 +12,8 @@ import OfferPage from './pages/portal/Offer.jsx';
 import { ForgotPasswordPage, LoginPage, ResetPasswordPage } from './pages/portal/Auth.jsx';
 import MobilePage from './pages/portal/MobilePage.jsx';
 import { ContactPage, DeleteAccountPage, PolicyPage } from './pages/portal/InfoPages.jsx';
+import FreeDownloadPage from './pages/portal/FreeDownload.jsx';
+import { NotFoundPage } from './pages/portal/NotFound.jsx';
 import PanelLayout from './components/PanelLayout.jsx';
 import { PartnerApplyPage, PartnerDashboard, PartnerLoginPage, PartnersPage, PartnerTermsPage } from './pages/partner/PartnerPages.jsx';
 
@@ -38,6 +41,29 @@ const AdminPartners = lazy(() => import('./pages/admin/AdminPartners.jsx'));
 const AdminPartnerDetail = lazy(() => import('./pages/admin/AdminPartners.jsx').then((m) => ({ default: m.AdminPartnerDetail })));
 const AdminSupport = lazy(() => import('./pages/admin/AdminSupport.jsx'));
 const AdminSupportRequest = lazy(() => import('./pages/admin/AdminSupport.jsx').then((m) => ({ default: m.AdminSupportRequest })));
+
+/**
+ * The article pages (and the articles' text) load only when one is opened. main.jsx loads them before the app starts
+ * when the visitor arrives on an article, so the server-rendered page is replaced without a flash of "Loading".
+ */
+let articlesModule = null;
+export const loadArticles = () => import('./pages/portal/Articles.jsx').then((m) => (articlesModule = m));
+function ArticlesRoute({ article = false }) {
+  const [mod, setMod] = useState(articlesModule);
+  useEffect(() => {
+    if (!mod) loadArticles().then(setMod, () => {});
+  }, [mod]);
+  if (!mod) {
+    return (
+      <div className="site">
+        <SiteHeader nav />
+        <Spinner />
+      </div>
+    );
+  }
+  const Page = article ? mod.ArticlePage : mod.default;
+  return <Page />;
+}
 
 // ----------------------------------------------------------------- sessions
 export const AuthCtx = createContext(null);
@@ -98,12 +124,16 @@ const SITE_LINKS = [
   { href: '/#features', label: 'Features' },
   { href: '/#pricing', label: 'Pricing' },
   { to: '/mobile', label: 'Mobile app' },
+  { to: '/articles', label: 'Articles' },
   { href: '/#faq', label: 'FAQ' },
   { to: '/support', label: 'Help & Support' },
   { to: '/partners', label: 'Partners' },
   { to: '/contact', label: 'Contact' },
 ];
-const SiteLink = ({ link, ...rest }) => (link.to ? <Link to={link.to} {...rest}>{link.label}</Link> : <a href={link.href} {...rest}>{link.label}</a>);
+const SiteLink = ({ link, ...rest }) => {
+  const props = { ...rest, ...(link.testid ? { 'data-testid': link.testid } : {}) };
+  return link.to ? <Link to={link.to} {...props}>{link.label}</Link> : <a href={link.href} {...props}>{link.label}</a>;
+};
 
 /** Header of the public pages. `nav`: the website menu and Buy now (not on checkout). */
 export function SiteHeader({ nav = false }) {
@@ -170,8 +200,19 @@ export function SiteHeader({ nav = false }) {
   );
 }
 
+/** Footer "Resources": featured articles first, then the newest (up to 6), from the article list (vite.config.js). */
+export const footerArticles = (n = 6) => [...ARTICLE_INDEX.filter((a) => a.featured), ...ARTICLE_INDEX.filter((a) => !a.featured)].slice(0, n);
+
 const FOOTER_COLUMNS = [
-  ['Product', [{ href: '/#features', label: 'Features' }, { href: '/#pricing', label: 'Pricing' }, { to: '/mobile', label: 'Mobile app' }, { to: '/login', label: 'Login' }]],
+  ['Product', [{ href: '/#features', label: 'Features' }, { href: '/#pricing', label: 'Pricing' }, { to: '/mobile', label: 'Mobile app' }, { to: '/free-download', label: 'Free Download' }, { to: '/login', label: 'Login' }]],
+  [
+    'Resources',
+    [
+      { to: '/articles', label: 'Articles & guides' },
+      ...footerArticles().map((a) => ({ to: `/articles/${a.slug}`, label: a.title })),
+      { to: '/free-download', label: 'Free Download', testid: 'footer-free-download' },
+    ],
+  ],
   ['Help', [{ to: '/support', label: 'Help & Support' }, { to: '/contact', label: 'Contact Us' }, { href: '/#faq', label: 'FAQ' }, { to: '/mobile#android', label: 'Android install guide' }]],
   ['Partners', [{ to: '/partners', label: 'Partner Programme' }, { to: '/partners/apply', label: 'Become a partner' }, { to: '/partners/login', label: 'Partner login' }, { to: '/partner-terms', label: 'Partner Terms' }]],
   [
@@ -196,7 +237,7 @@ export function SiteFooter() {
           <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
         </div>
         {FOOTER_COLUMNS.map(([title, links]) => (
-          <nav key={title} className="site-footer-col" aria-label={title}>
+          <nav key={title} className={`site-footer-col ${title === 'Resources' ? 'site-footer-resources' : ''}`} aria-label={title} data-testid={`footer-${title.toLowerCase()}`}>
             <strong>{title}</strong>
             {links.map((l) => (
               <SiteLink key={l.label} link={l} />
@@ -355,6 +396,11 @@ export default function App() {
                 <Route path="/refunds" element={<PolicyPage id="refunds" />} />
                 <Route path="/cancellation-refunds" element={<Navigate to="/refunds" replace />} />
                 <Route path="/delete-account" element={<DeleteAccountPage />} />
+                <Route path="/privacy-policy" element={<Navigate to="/privacy" replace />} />
+                <Route path="/free-download" element={<FreeDownloadPage />} />
+                <Route path="/articles" element={<ArticlesRoute />} />
+                <Route path="/articles/category/:category" element={<ArticlesRoute />} />
+                <Route path="/articles/:slug" element={<ArticlesRoute article />} />
                 <Route path="/account-deletion" element={<Navigate to="/delete-account" replace />} />
                 <Route path="/account" element={<PortalLayout />}>
                   <Route index element={<ClientHome />} />
@@ -385,7 +431,7 @@ export default function App() {
                   <Route path="config" element={<AdminConfig />} />
                   <Route path="audit" element={<AdminAudit />} />
                 </Route>
-                <Route path="*" element={<Navigate to="/" replace />} />
+                <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </Suspense>
           </AuthProvider>

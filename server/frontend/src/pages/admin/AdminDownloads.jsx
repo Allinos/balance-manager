@@ -2,6 +2,8 @@
  * Admin → Downloads: what customers can download from their account and the purchase email.
  *   Windows / macOS / Linux — switch on/off; upload the installer, or give a link (e.g. a GitHub release).
  *   Mobile — switch DocGen Mobile on/off (customers get the /mobile installation page).
+ *   Free trial — a separate, public installer per platform (or a link) for the /free-download page. Only these files
+ *   are public; the installers above stay for customers with a license.
  */
 
 import { useEffect, useState } from 'react';
@@ -39,7 +41,7 @@ export default function AdminDownloads() {
       setSaveError(e);
     }
   };
-  const upload = async (platform, file) => {
+  const upload = async (platform, file, trial = false) => {
     if (!file) return;
     const allowed = data?.platforms?.find((p) => p.id === platform)?.extensions || [];
     const ext = (file.name.match(/\.[^.]+$/) || [''])[0].toLowerCase();
@@ -48,10 +50,10 @@ export default function AdminDownloads() {
     if (file.size > 600 * 1024 * 1024) return setUploadError({ message: `${file.name} is larger than 600 MB. Paste a download link (e.g. a GitHub release) instead.` });
     const form = new FormData();
     form.append('file', file);
-    setBusy(platform);
+    setBusy(trial ? `trial-${platform}` : platform);
     try {
-      await adminApi.post(`/downloads/${platform}`, form);
-      toast(`${file.name} uploaded. Paying customers can download it now.`);
+      await adminApi.post(trial ? `/downloads/free-trial/${platform}` : `/downloads/${platform}`, form);
+      toast(trial ? `${file.name} uploaded. Anyone can download it now on the Free Download page.` : `${file.name} uploaded. Paying customers can download it now.`);
       reload();
     } catch (e) {
       setUploadError({ message: `Upload of ${file.name} failed: ${e.message}` });
@@ -60,16 +62,16 @@ export default function AdminDownloads() {
     }
     return undefined;
   };
-  const remove = async (p, installer) => {
+  const remove = async (p, installer, trial = false) => {
     const ok = await dialog.confirm({
-      title: `Remove the ${p.label} installer?`,
-      message: `${installer.fileName} will no longer be offered to customers.`,
+      title: trial ? `Remove the ${p.label} free trial?` : `Remove the ${p.label} installer?`,
+      message: trial ? `${installer.fileName} will no longer be offered on the Free Download page.` : `${installer.fileName} will no longer be offered to customers.`,
       confirmLabel: 'Remove',
       danger: true,
     });
     if (!ok) return;
-    await adminApi.del(`/downloads/${p.id}`);
-    toast('Installer removed');
+    await adminApi.del(trial ? `/downloads/free-trial/${p.id}` : `/downloads/${p.id}`);
+    toast(trial ? 'Free trial removed' : 'Installer removed');
     reload();
   };
 
@@ -151,6 +153,75 @@ export default function AdminDownloads() {
             </section>
           );
         })}
+        <section className="card download-admin" data-testid="admin-download-trial">
+          <div className="download-admin-head">
+            <h3>Free trial (public, shown on /free-download)</h3>
+            <span className={`badge ${(data.trialInstallers || []).length || data.platforms.some((p) => settings[p.id].trialUrl) ? 'tone-good' : 'tone-muted'}`}>
+              {(data.trialInstallers || []).length || data.platforms.some((p) => settings[p.id].trialUrl) ? 'On the website' : 'Coming soon on the website'}
+            </span>
+          </div>
+          <p className="muted small" style={{ margin: 0 }}>
+            The 30-day trial build of the desktop software. Anyone can download these files from the{' '}
+            <a href="/free-download" target="_blank" rel="noreferrer">
+              Free Download page
+            </a>{' '}
+            without signing in — upload only the trial version here, never the licensed installers above. Without a file or link the page says
+            “coming soon”.
+          </p>
+          {data.platforms.map((p) => {
+            const trial = (data.trialInstallers || []).find((i) => i.platform === p.id);
+            return (
+              <div key={p.id} className="trial-admin-platform" data-testid={`admin-trial-${p.id}`}>
+                <div className="installer-row">
+                  <strong>{p.label} trial</strong>
+                  <span className={trial ? '' : 'muted'}>
+                    {trial ? (
+                      <>
+                        {trial.fileName}{' '}
+                        <span className="muted small">
+                          · {size(trial.size)} · uploaded {dateTime(trial.uploadedAt)}
+                        </span>
+                      </>
+                    ) : (
+                      `No file (${p.extensions.join(', ')})`
+                    )}
+                  </span>
+                  <span className="row">
+                    <label className="btn btn-sm">
+                      {busy === `trial-${p.id}` ? 'Uploading…' : trial ? 'Replace' : 'Upload trial'}
+                      <input
+                        type="file"
+                        hidden
+                        accept={p.extensions.join(',')}
+                        disabled={!!busy}
+                        onChange={(e) => {
+                          upload(p.id, e.target.files[0], true);
+                          e.target.value = '';
+                        }}
+                        data-testid={`upload-trial-${p.id}`}
+                      />
+                    </label>
+                    {trial && (
+                      <button type="button" className="btn btn-sm" onClick={() => remove(p, trial, true)} data-testid={`remove-trial-${p.id}`}>
+                        Remove
+                      </button>
+                    )}
+                  </span>
+                </div>
+                <div className="installer-row">
+                  <strong>Or a trial link</strong>
+                  <Input
+                    value={settings[p.id].trialUrl || ''}
+                    onChange={(v) => change(p.id, { trialUrl: v })}
+                    placeholder="https://… (used when no trial file is uploaded)"
+                    data-testid={`trial-link-${p.id}`}
+                  />
+                  <span />
+                </div>
+              </div>
+            );
+          })}
+        </section>
         <section className="card download-admin" data-testid="admin-download-mobile">
           <div className="download-admin-head">
             <h3>Mobile (DocGen Mobile)</h3>

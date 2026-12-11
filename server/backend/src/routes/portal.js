@@ -8,7 +8,7 @@ import { config } from '../config.js';
 import { limits, optionalClient, requireClient } from '../lib/auth.js';
 import { burnPasswordCheck, hashPassword, passwordFingerprint, signPurposeToken, signSession, verifyPassword, verifyPurposeToken } from '../lib/security.js';
 import { audit, getAppConfig, getSiteConfig } from '../services/common.js';
-import { availableDownloads, getDownloadSettings, isEntitled } from '../services/downloads.js';
+import { availableDownloads, freeTrialDownloads, getDownloadSettings, isEntitled } from '../services/downloads.js';
 import { mailEnabled, sendPasswordReset, sendPaymentReceipt } from '../services/mail.js';
 import { fulfillPayment, publicLicense } from '../services/licenses.js';
 import { sendPurchase } from '../services/meta.js';
@@ -227,6 +227,8 @@ export async function sitePayload(knex) {
     popularDays: await popularDays(knex),
     products: await productsOnSale(knex),
     mobileAvailable: downloads.mobile.enabled,
+    /** The public 30-day trial installers (/free-download); [] = "coming soon". */
+    freeTrial: await freeTrialDownloads(knex),
     providers: listProviders(),
     emailEnabled: mailEnabled(),
     supportEmail: config.supportEmail,

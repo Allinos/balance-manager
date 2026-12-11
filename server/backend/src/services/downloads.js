@@ -1,10 +1,14 @@
 /**
- * Installers customers download after paying. One file per platform, stored in
+ * Installers customers download after paying, and the public free-trial installers. One file per platform, stored in
  * DATA_DIR/downloads/<platform>/<file name> and uploaded from Admin → Downloads.
  * Admin → Downloads also switches each platform on/off, can give a link instead of a file
  * (e.g. a GitHub release), and offers DocGen Mobile (the installable web app at /mobile).
  * Customers get personal links: 30 minutes on the website, 7 days in the purchase email.
  * A link names the platform, not the file, so it keeps working after a new version is uploaded.
+ *
+ * Free trial (the /free-download page): a separate slot per platform, DATA_DIR/downloads/free-trial/<platform>/,
+ * uploaded in Admin → Downloads → "Free trial". Anyone may download these (GET /api/free-download/:platform);
+ * the licensed installers above are never served there. A link (trialUrl) can be given instead of a file.
  */
 
 import fs from 'node:fs';
@@ -20,13 +24,17 @@ export const PLATFORMS = {
   linux: { label: 'Linux', extensions: ['.appimage', '.deb', '.rpm'] },
 };
 
-export const platformDir = (platform) => path.join(config.downloadsDir, platform);
+/** True for 'windows', 'macos', 'linux' only (never for inherited names such as "__proto__"). */
+export const isPlatform = (platform) => typeof platform === 'string' && Object.hasOwn(PLATFORMS, platform);
 
-/** Uploaded installers: [{ platform, label, fileName, size, uploadedAt }]. */
-export function listInstallers() {
+export const platformDir = (platform) => path.join(config.downloadsDir, platform);
+export const trialDir = (platform) => path.join(config.downloadsDir, 'free-trial', platform);
+
+/** Uploaded installers: [{ platform, label, fileName, size, uploadedAt }] (the free-trial ones with `trial`). */
+export function listInstallers({ trial = false } = {}) {
   const out = [];
   for (const [platform, { label }] of Object.entries(PLATFORMS)) {
-    const dir = platformDir(platform);
+    const dir = trial ? trialDir(platform) : platformDir(platform);
     if (!fs.existsSync(dir)) continue;
     const file = fs.readdirSync(dir).find((f) => !f.startsWith('.'));
     if (!file) continue;
@@ -36,18 +44,20 @@ export function listInstallers() {
   return out;
 }
 
-/** Replace the installer of `platform` with the uploaded temp file. */
-export function storeInstaller(platform, tempPath, originalName) {
-  const dir = platformDir(platform);
+/** Replace the installer of `platform` (or its free-trial installer) with the uploaded temp file. */
+export function storeInstaller(platform, tempPath, originalName, { trial = false } = {}) {
+  if (!isPlatform(platform)) throw new Error(`unknown platform ${platform}`);
+  const dir = trial ? trialDir(platform) : platformDir(platform);
   fs.mkdirSync(dir, { recursive: true });
   for (const f of fs.readdirSync(dir)) fs.rmSync(path.join(dir, f), { force: true });
-  const safeName = path.basename(originalName).replace(/[^A-Za-z0-9._() -]/g, '_').slice(0, 120);
+  const safeName = path.basename(originalName).replace(/[^A-Za-z0-9._() -]/g, '_').replace(/^\.+/, '').slice(0, 120) || `DocGen${PLATFORMS[platform].extensions[0]}`;
   fs.renameSync(tempPath, path.join(dir, safeName));
-  return listInstallers().find((i) => i.platform === platform);
+  return listInstallers({ trial }).find((i) => i.platform === platform);
 }
 
-export function removeInstaller(platform) {
-  fs.rmSync(platformDir(platform), { recursive: true, force: true });
+export function removeInstaller(platform, { trial = false } = {}) {
+  if (!isPlatform(platform)) return;
+  fs.rmSync(trial ? trialDir(platform) : platformDir(platform), { recursive: true, force: true });
 }
 
 /** A client may download when one of their licenses is active or ready to activate. */
@@ -64,17 +74,21 @@ export function downloadLinks(clientId, expiresIn) {
   }));
 }
 
-/** Current installer file of a platform (absolute path), or ''. */
-export function installerPath(platform) {
-  const file = listInstallers().find((i) => i.platform === platform);
-  return file ? path.join(platformDir(platform), file.fileName) : '';
+/** Current installer file of a platform (absolute path), or ''. `trial`: its free-trial installer instead. */
+export function installerPath(platform, { trial = false } = {}) {
+  if (!isPlatform(platform)) return '';
+  const file = listInstallers({ trial }).find((i) => i.platform === platform);
+  return file ? path.join(trial ? trialDir(platform) : platformDir(platform), file.fileName) : '';
 }
 
-/** Download settings per platform: { enabled, url }. Mobile has no file: it opens the /mobile page. */
+/**
+ * Download settings per platform: { enabled, url, trialUrl }. Mobile has no file: it opens the /mobile page.
+ * trialUrl: a link to the free-trial installer, used on /free-download when no trial file is uploaded.
+ */
 export const DEFAULT_DOWNLOAD_SETTINGS = {
-  windows: { enabled: true, url: '' },
-  macos: { enabled: true, url: '' },
-  linux: { enabled: true, url: '' },
+  windows: { enabled: true, url: '', trialUrl: '' },
+  macos: { enabled: true, url: '', trialUrl: '' },
+  linux: { enabled: true, url: '', trialUrl: '' },
   mobile: { enabled: true, url: '' },
 };
 export const DOWNLOAD_LABELS = { windows: 'Windows', macos: 'macOS', linux: 'Linux', mobile: 'Mobile (Android / iPhone)' };
@@ -112,6 +126,24 @@ export async function availableDownloads(knex, clientId, expiresIn) {
     const file = files.find((f) => f.platform === platform);
     if (file) out.push({ platform, label, type: 'file', url: file.path, fileName: file.fileName, size: file.size });
     else if (s.url) out.push({ platform, label, type: 'link', url: s.url });
+  }
+  return out;
+}
+
+/**
+ * The free-trial downloads anyone may get (the /free-download page), in platform order: an uploaded trial file
+ * (served by GET /api/free-download/:platform) or the admin's trial link. Never the licensed installers.
+ * @returns {Promise<{platform, label, type: 'file'|'link', url, fileName?, size?, uploadedAt?}[]>}
+ */
+export async function freeTrialDownloads(knex) {
+  const settings = await getDownloadSettings(knex);
+  const files = listInstallers({ trial: true });
+  const out = [];
+  for (const platform of Object.keys(PLATFORMS)) {
+    const label = DOWNLOAD_LABELS[platform];
+    const file = files.find((f) => f.platform === platform);
+    if (file) out.push({ platform, label, type: 'file', url: `/api/free-download/${platform}`, fileName: file.fileName, size: file.size, uploadedAt: file.uploadedAt });
+    else if (settings[platform]?.trialUrl) out.push({ platform, label, type: 'link', url: settings[platform].trialUrl });
   }
   return out;
 }

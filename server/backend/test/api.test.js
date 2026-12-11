@@ -394,3 +394,113 @@ describe('errors', () => {
     assert.equal((await res.json()).error.code, 'BAD_JSON');
   });
 });
+
+describe('free trial download (/free-download)', () => {
+  let t;
+  const upload = (url, name, bytes = 'trial build') => {
+    const form = new FormData();
+    form.append('file', new Blob([bytes]), name);
+    return fetch(`${base}/api/admin${url}`, { method: 'POST', headers: { Authorization: `Bearer ${t}` }, body: form });
+  };
+  before(async () => {
+    t = (await api('POST', '/api/admin/auth/login', { body: { email: 'owner@test.local', password: 'owner-password-1' } })).body.token;
+  });
+
+  test('nothing uploaded: the list is empty ("coming soon") and no file is served', async () => {
+    const r = await api('GET', '/api/free-download');
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.body.files, []);
+    assert.deepEqual((await api('GET', '/api/portal/site')).body.freeTrial, []);
+    assert.equal((await fetch(`${base}/api/free-download/windows`)).status, 404);
+  });
+
+  test('only admins (owner/admin) upload a trial; the file type is checked', async () => {
+    const form = new FormData();
+    form.append('file', new Blob(['x']), 'DocGen-trial.exe');
+    assert.equal((await fetch(`${base}/api/admin/downloads/free-trial/windows`, { method: 'POST', body: form })).status, 401);
+    assert.equal((await upload('/downloads/free-trial/windows', 'notes.txt')).status, 400);
+    assert.equal((await upload('/downloads/free-trial/android', 'DocGen.exe')).status, 400);
+  });
+
+  test('the trial file is public; the licensed installer never is', async () => {
+    assert.equal((await upload('/downloads/windows', 'DocGen_licensed_setup.exe', 'LICENSED BUILD')).status, 201);
+    // Licensed installer only: the public endpoint still has nothing to give.
+    assert.equal((await fetch(`${base}/api/free-download/windows`)).status, 404);
+    assert.deepEqual((await api('GET', '/api/free-download')).body.files, []);
+
+    const up = await upload('/downloads/free-trial/windows', 'DocGen_Trial_30days_setup.exe', 'TRIAL BUILD');
+    assert.equal(up.status, 201);
+    assert.equal((await up.json()).installer.fileName, 'DocGen_Trial_30days_setup.exe');
+    const list = (await api('GET', '/api/free-download')).body.files;
+    assert.equal(list.length, 1);
+    assert.deepEqual({ platform: list[0].platform, type: list[0].type, url: list[0].url }, { platform: 'windows', type: 'file', url: '/api/free-download/windows' });
+    const site = (await api('GET', '/api/portal/site')).body;
+    assert.equal(site.freeTrial[0].fileName, 'DocGen_Trial_30days_setup.exe', 'the website data lists the trial at once');
+
+    const res = await fetch(`${base}/api/free-download/windows`);
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('content-disposition'), /DocGen_Trial_30days_setup\.exe/);
+    assert.equal(await res.text(), 'TRIAL BUILD', 'the trial file, not the licensed installer');
+
+    // The admin panel shows both slots separately.
+    const admin = (await api('GET', '/api/admin/downloads', { token: t })).body;
+    assert.equal(admin.installers.find((i) => i.platform === 'windows').fileName, 'DocGen_licensed_setup.exe');
+    assert.equal(admin.trialInstallers.find((i) => i.platform === 'windows').fileName, 'DocGen_Trial_30days_setup.exe');
+  });
+
+  test('unknown platforms and path tricks get 404', async () => {
+    for (const p of ['android', '__proto__', 'constructor', '..', '..%2Fwindows', '%2E%2E%2F%2E%2E%2Fdocgen.sqlite', 'windows%2F..%2F..%2Fwindows']) {
+      const res = await fetch(`${base}/api/free-download/${p}`);
+      assert.equal(res.status, 404, p);
+      assert.doesNotMatch(await res.text(), /LICENSED BUILD|SQLite/, p);
+    }
+    // Deeper paths are not routes at all.
+    assert.equal((await fetch(`${base}/api/free-download/windows/x`)).status, 404);
+  });
+
+  test('a trial link instead of a file; removing the trial file', async () => {
+    const settings = (await api('GET', '/api/admin/downloads', { token: t })).body.settings;
+    settings.macos.trialUrl = 'https://downloads.example.com/DocGen-trial.dmg';
+    assert.equal((await api('PUT', '/api/admin/downloads/settings', { token: t, body: settings })).status, 200);
+    let files = (await api('GET', '/api/free-download')).body.files;
+    assert.deepEqual(files.map((f) => `${f.platform}:${f.type}`), ['windows:file', 'macos:link']);
+    assert.equal(files[1].url, 'https://downloads.example.com/DocGen-trial.dmg');
+
+    const del = await fetch(`${base}/api/admin/downloads/free-trial/windows`, { method: 'DELETE', headers: { Authorization: `Bearer ${t}` } });
+    assert.equal(del.status, 204);
+    assert.equal((await fetch(`${base}/api/free-download/windows`)).status, 404);
+    files = (await api('GET', '/api/free-download')).body.files;
+    assert.deepEqual(files.map((f) => f.platform), ['macos']);
+    // The licensed installer is untouched.
+    assert.equal((await api('GET', '/api/admin/downloads', { token: t })).body.installers.find((i) => i.platform === 'windows').fileName, 'DocGen_licensed_setup.exe');
+  });
+});
+
+describe('search engines', () => {
+  test('robots.txt keeps panels and the API out and lists the sitemap', async () => {
+    const text = await (await fetch(`${base}/robots.txt`)).text();
+    for (const line of ['Disallow: /admin', 'Disallow: /account', 'Disallow: /api/', `Sitemap: ${base}/sitemap.xml`]) assert.ok(text.includes(line), line);
+  });
+
+  test('sitemap entries carry their last-modified date', async () => {
+    const { sitemapXml, withHead } = await import('../src/services/ssr.js');
+    const xml = sitemapXml('https://reynrel.in', ['/', { path: '/articles/x', lastmod: '2026-12-10' }]);
+    assert.ok(xml.includes('<loc>https://reynrel.in/</loc></url>'));
+    assert.ok(xml.includes('<loc>https://reynrel.in/articles/x</loc><lastmod>2026-12-10</lastmod>'));
+    const head = withHead('<html><head><title>x</title><meta name="description" content="d" /></head></html>', {
+      title: 'T',
+      description: 'D',
+      canonical: 'https://reynrel.in/a',
+      origin: 'https://reynrel.in',
+      og: { type: 'article' },
+      jsonLd: { '@context': 'https://schema.org', name: '</script><script>alert(1)</script>' },
+    });
+    assert.ok(head.includes('<link rel="canonical" href="https://reynrel.in/a" />'));
+    assert.ok(head.includes('<meta property="og:image" content="https://reynrel.in/og-image.png" />'));
+    assert.ok(head.includes('<meta name="twitter:card" content="summary_large_image" />'));
+    assert.ok(head.includes('<meta property="og:type" content="article" />'));
+    assert.ok(!head.includes('</script><script>'), 'JSON-LD cannot end its element');
+    const noindex = withHead('<head></head>', { title: 'T', canonical: 'https://reynrel.in/x', noindex: true });
+    assert.ok(noindex.includes('noindex') && !noindex.includes('rel="canonical"'));
+  });
+});

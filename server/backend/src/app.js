@@ -22,7 +22,7 @@ import { cachedSitePayload } from './routes/portal.js';
 import { findPartner, normaliseCode, recordClick } from './services/partners.js';
 import { partnerAdminRoutes, partnerPortalRoutes } from './routes/partners.js';
 import { DEFAULT_PATHS, loadRenderer, robotsTxt, sitemapXml, withHead } from './services/ssr.js';
-import { PLATFORMS, installerPath, isEntitled } from './services/downloads.js';
+import { PLATFORMS, freeTrialDownloads, installerPath, isEntitled, isPlatform } from './services/downloads.js';
 import { verifyPurposeToken } from './lib/security.js';
 
 /**
@@ -141,6 +141,22 @@ export function createApp(knex, { logger = console, vite = null } = {}) {
     return res.download(file, fileName, { headers: { 'Cache-Control': 'private, no-store' } });
   });
 
+  /**
+   * Free trial (the /free-download page, no sign-in): the list, and the trial installer of one platform.
+   * Only files from the free-trial slot (Admin → Downloads → Free trial) are served — the platform must be one of
+   * windows / macos / linux and names a folder, never a file, so no other file can be reached.
+   */
+  app.get('/api/free-download', async (_req, res) => {
+    res.set('Cache-Control', 'no-cache').json({ files: await freeTrialDownloads(knex) });
+  });
+  app.get('/api/free-download/:platform', async (req, res) => {
+    const platform = String(req.params.platform);
+    const file = isPlatform(platform) ? installerPath(platform, { trial: true }) : '';
+    if (!file) throw new ApiError(404, 'NOT_FOUND', 'The free download is not available yet.');
+    await bumpStat(knex, `free-download:${platform}`);
+    return res.download(file, path.basename(file), { headers: { 'Cache-Control': 'no-cache' } });
+  });
+
   app.use('/api', (_req, _res, next) => next(new ApiError(404, 'NOT_FOUND', 'Unknown API endpoint.')));
 
   // DocGen Mobile: the installable web app (PWA) for phones, with its own scope /app/.
@@ -174,10 +190,16 @@ export function createApp(knex, { logger = console, vite = null } = {}) {
     if (partner) await recordClick(knex, partner).catch(() => {});
     res.redirect(302, partner ? `/?ref=${encodeURIComponent(partner.code)}` : '/');
   });
+  // Old or printed addresses of pages that moved (permanent redirects, so search engines follow them).
+  const MOVED = { '/privacy-policy': '/privacy', '/cancellation-refunds': '/refunds', '/account-deletion': '/delete-account', '/article': '/articles', '/blog': '/articles', '/download': '/free-download' };
+  app.get(Object.keys(MOVED), (req, res) => {
+    const query = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
+    res.redirect(301, `${MOVED[req.path.replace(/\/+$/, '')]}${query}`);
+  });
   app.get('/robots.txt', (req, res) => res.set('Cache-Control', 'public, max-age=3600').type('text/plain').send(robotsTxt(baseUrl(req))));
   app.get('/sitemap.xml', async (req, res) => {
     const renderer = vite ? null : await loadRenderer(config.portalDist);
-    res.set('Cache-Control', 'public, max-age=3600').type('application/xml').send(sitemapXml(baseUrl(req), renderer?.INDEXED_PATHS || DEFAULT_PATHS));
+    res.set('Cache-Control', 'public, max-age=3600').type('application/xml').send(sitemapXml(baseUrl(req), renderer?.SITEMAP || renderer?.INDEXED_PATHS || DEFAULT_PATHS));
   });
 
   // React client portal + admin panel (single-page app), on the same port as the API.
@@ -217,12 +239,17 @@ export function createApp(knex, { logger = console, vite = null } = {}) {
           const offerOff = req.path === '/offer' && payload.site?.offer?.enabled === false;
           let page = null;
           try {
-            page = offerOff ? null : (await renderer)?.render(req.originalUrl, payload);
+            page = offerOff ? null : (await renderer)?.render(req.originalUrl, payload, { origin: baseUrl(req) });
           } catch (e) {
             logger.warn?.({ err: e.message, path: req.path }, 'page could not be rendered on the server');
           }
           const canonical = `${baseUrl(req)}${req.path === '/' ? '/' : req.path.replace(/\/+$/, '')}`;
-          if (page) html = withHead(withShell(indexHtml, page.html, payload), { ...page, canonical, noindex: noindex || !page.index });
+          if (page) {
+            // Unknown addresses get the "Page not found" page with status 404 (and noindex).
+            if (page.status && page.status !== 200) res.status(page.status);
+            if (!page.index) res.set('X-Robots-Tag', 'noindex, nofollow');
+            html = withHead(withShell(indexHtml, page.html, payload), { ...page, canonical, origin: baseUrl(req), noindex: noindex || !page.index });
+          }
           else if (req.path === '/' || req.path === '/offer') {
             // Renderer not built: the first screen only (headline, price, button).
             const shell = req.path === '/' ? landingShell(payload) : offerOff ? '' : offerShell(payload);
