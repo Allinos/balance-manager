@@ -107,7 +107,7 @@ Example: Patel Packaging in Vadodara had a dispute with a former supervisor who 
 
 ## Producing HR letters
 
-Word or Google Docs templates are fine for occasional letters. If you issue them regularly, a tool with ready templates on your letterhead saves time. The [DocGen](/) desktop app is adding an "Order Documents" library of business and HR letters, such as experience certificates, that fills in your company details and prints on your letterhead; it works offline, so employee data stays on your computer. Check what is available in your version.
+Word or Google Docs templates are fine for occasional letters. If you issue them regularly, a tool with ready templates on your letterhead saves time. The [DocGen](/) desktop app has an "Order Documents" library of business and HR letters, such as experience certificates, that fills in your company details and prints on your letterhead; it works offline, so employee data stays on your computer.
 
 For company correspondence beyond HR, see [business letters every company needs](/articles/business-letters-every-company-needs).
 

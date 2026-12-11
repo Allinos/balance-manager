@@ -111,7 +111,7 @@ Sunrise Hardware in Indore switched invoicing in week one, challans in week thre
 | Storage | Your computer plus external drive and/or cloud drive |
 | Signing | Signature image; DSC or e-sign for contracts (see [digital signature on invoices](/articles/digital-signature-on-invoices)) |
 
-[DocGen](/) covers the first two rows for many small businesses: it creates invoices, quotations, challans, orders, credit and debit notes and receipts offline, and its Document Manager can store external files such as supplier bills, contracts and delivery proofs (PDF, images, Word, Excel and more) in the same database, so backups include them. A library of business and HR letters is being added to the desktop app. Any tool with similar features does the job.
+[DocGen](/) covers the first two rows for many small businesses: it creates invoices, quotations, challans, orders, credit and debit notes and receipts offline, and its Document Manager can store external files such as supplier bills, contracts and delivery proofs (PDF, images, Word, Excel and more) in the same database, so backups include them. The desktop app also has an Order Documents library of business and HR letters. Any tool with similar features does the job.
 
 If you are also replacing spreadsheets, read [Excel vs billing software](/articles/excel-vs-billing-software).
 

@@ -119,7 +119,7 @@ We looked for tools that a business with 1 to 50 people could realistically adop
 
 ## 10. DocGen
 
-[DocGen](/) is desktop software from reynrel.in for Windows, macOS and Linux that creates GST/VAT invoices, quotations, estimates, proforma invoices, orders, delivery challans, credit and debit notes, receipts and work orders from ten built-in templates. It works fully offline and keeps data on your computer. A mobile web app uses the same license, and the separate Android app has a free plan. An "Order Documents" library of business and HR letters is being added to the desktop app.
+[DocGen](/) is desktop software from reynrel.in for Windows, macOS and Linux that creates GST/VAT invoices, quotations, estimates, proforma invoices, orders, delivery challans, credit and debit notes, receipts and work orders from ten built-in templates. It works fully offline and keeps data on your computer. A mobile web app uses the same license, and the separate Android app has a free plan. Its "Order Documents" library adds nearly 100 business and HR letters, notices and agreements.
 
 **Who it suits:** traders, contractors and service businesses that want proper business documents without monthly subscriptions or dependence on the internet.
 
