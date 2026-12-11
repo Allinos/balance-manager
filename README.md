@@ -10,8 +10,8 @@ small businesses, by [reynrel.in](https://reynrel.in).
 | DocGen Mobile (Android, iPhone — installable web app, served by the server at `/app/`) | [`server/mobile/`](server/mobile/) | React + Vite PWA, IndexedDB |
 | DocGen for Android (Play Store app: free plan, Firebase accounts, PIN, SMS, WhatsApp, AdMob) | [`android-app/`](android-app/) | Flutter (runs DocGen Mobile offline inside) |
 
-- **Desktop**: GST invoices (Tally-style and other templates), quotations, orders, challans,
-  notes, receipts, work orders; Dashboard with document counts; Document Manager with uploaded
+- **Desktop**: GST / VAT invoices (Tally-style and other templates) for 30 countries, quotations, orders, challans,
+  notes, receipts, work orders; **Order Documents** — 97 HR letters, business letters, notices and agreements on your letterhead; Dashboard with document counts; Document Manager with uploaded
   files; 30 days to try, then account login or license; works fully offline.
 - **Server**: customer accounts, products with a price per duration (1, 2, 5 years …), Razorpay payments
   verified on the server, license keys with start and expiry date, computer and phone limits enforced
@@ -28,7 +28,7 @@ small businesses, by [reynrel.in](https://reynrel.in).
   settings (it shares the desktop app's code); data stays on the phone.
 - **DocGen for Android** ([`android-app/`](android-app/README.md)): the Flutter app for the Play Store. No license needed
   to start: a free plan with every feature for 20 documents, 20 payments and 20 customers & vendors (with small,
-  rare ads); a free account (name, business, mobile and a 4-digit PIN, no password) in Firebase; PIN lock; SMS
+  rare ads); a free account (name, business, mobile and a 6-digit PIN, no password) in Firebase; PIN lock; SMS
   alerts through the phone; WhatsApp payment reminders; a Retail Bill without GST; a Reports tab. Upgrading
   removes the limits and ads; the data stays on the phone. Ledger with Given / Received and reminders by WhatsApp /
   SMS, Bluetooth thermal receipts (58 / 80 mm). Built in GitHub Actions (APK + AAB).

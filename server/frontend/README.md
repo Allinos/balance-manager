@@ -6,6 +6,17 @@ server's port (default <http://localhost:8787>) — no separate web server or po
 **Website** (`/`, `/buy`, `/login`, `/mobile`): product page with the prices per duration and a
 "DocGen on Mobile" section, checkout (choose the duration, pay with Razorpay), mobile installation page.
 
+**Articles** (`/articles`, `/articles/category/:category`, `/articles/:slug`): Markdown files in
+[`src/content/articles/`](src/content/articles/) with front matter (`title`, `description`, `date`, `updated`,
+`category`, `tags`, `readingTime`, optional `featured: true` / `draft: true`; parser in `src/content/frontmatter.js`).
+Add a file and rebuild — it appears in the list, the footer (Resources: featured first, then the newest), the home
+page "Insights" band, `sitemap.xml` (with `lastmod`) and gets its own title, description, Open Graph tags and JSON-LD
+(Article, BreadcrumbList, and FAQPage from a "## Frequently asked questions" section with "### Question" headings).
+
+**Free Download** (`/free-download`): the public 30-day trial. Admin → Downloads → *Free trial (public, shown on
+/free-download)* → **Upload trial** per platform (or a trial link + *Save changes*). Only those files are public
+(`GET /api/free-download/:platform`); the licensed installers stay in the client panel. Nothing uploaded → "coming soon".
+
 **Client panel** (`/account/*`, sidebar; a menu on phones): My License (key, start and expiry date, days
 left, computers and phones — remove one to free a place —, payments), Services (buy or extend a license:
 choose the duration, see the new expiry, pay), Downloads (Windows, macOS, Linux, Mobile — as offered by the
