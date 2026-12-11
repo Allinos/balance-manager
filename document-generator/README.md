@@ -21,7 +21,8 @@ all business data stays in one local file. A product of [reynrel.in](https://rey
 ## Features
 
 - **Dashboard**: document-type cards in two rows with the number of documents and a round **+**
-  to create one; the last 10 documents below; **Customize** chooses which cards appear (up to 12).
+  to create one; the last 10 documents below; **Customize** chooses which cards appear (up to 12). Until the
+  first document is made, a **Get started** card shows three steps (address & phone, logo, first invoice).
 - **Document Manager**: one compact summary card (total, this month, files, count per status),
   Documents / Files, search with a document-type filter, **+ New Document**, **Download** (licensed
   copies only — a trial gets a message and the backend refuses too): documents of one type or all types for
@@ -34,6 +35,20 @@ all business data stays in one local file. A product of [reynrel.in](https://rey
   amount (Settings → Company → bank details and UPI ID). Each quotation has its own **Show bank
   details** switch (off by default).
 - **Saved customers**: typing a name offers saved customers/vendors; one click fills the details.
+- **Order Documents (Advanced Order Documents, optional)**: off by default; **+ Add More** (or Settings → Features)
+  switches it on and adds **Order Documents** to the sidebar. A library of 97 ready-made business documents in seven
+  categories — Employment & HR (offer, appointment, experience, relieving, salary certificate, increment, warning,
+  termination, internship …), Orders & Sales (order confirmation, PO / quotation cover letters, dispatch, goods return,
+  dealer appointment …), Payments & Accounts (reminders, balance confirmation, no dues, refund …), Business Letters
+  (forwarding, authorisation, introduction, complaint …), Bank, Tax & Declarations (bank letters, authorised
+  signatory, owner's NOC, board resolution …), Agreements (NDA, MoU, service, supply, consultancy, lease …) and
+  Notices & Circulars. Pick a template, fill in a short form and see the finished A4 document on your letterhead
+  (logo, signature, stamp); **Edit wording** changes the text freely. Save (numbered REF/<year>/0001), print or save
+  as PDF; **My documents** lists, searches, duplicates, deletes and restores them. Templates live in
+  `src/features/orderdocs/templates/` (format: `SCHEMA.md` there); saved documents in the `order_documents` table.
+- **Countries**: the first-start setup asks for the country (30 countries + Other) and fills in the currency, tax
+  name and standard rate, the name of the tax number (GSTIN, TRN, VAT reg. no., EIN, ABN …), the date format, the
+  financial year and the list of states / regions (`src/config/countries.js`). Everything stays editable in Settings.
 - **Customers & Vendors (optional)**: off by default. **+ Add More** in the sidebar (or Settings → Features)
   switches the *Customers & Vendors* feature on; it then appears as one sidebar item: one screen with
   **All / Customers / Vendors**, each row marked customer, vendor or both. It lists, searches, adds, edits and

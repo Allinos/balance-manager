@@ -128,6 +128,63 @@ function RecentDocuments({ rows }) {
   );
 }
 
+
+const GETTING_STARTED_KEY = 'docgen.gettingStarted.hidden';
+
+/** First days: three steps to a first invoice. Hidden once the first own document exists, or when closed. */
+function GettingStarted({ stats }) {
+  const { company, settings } = useAppData();
+  const { navigate } = useRouter();
+  // Service businesses start with a Service Invoice, everyone else with a Tax Invoice.
+  const invoice = dashboardTypes(settings).some((t) => t.id === 'SERVICE_INVOICE') ? 'SERVICE_INVOICE' : 'TAX_INVOICE';
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return localStorage.getItem(GETTING_STARTED_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const own = stats.recent.filter((d) => !d.is_demo).length;
+  if (hidden || own > 0) return null;
+  const steps = [
+    { done: !!(company?.address && (company?.phone || company?.email)), label: 'Add your address and phone', hint: 'Printed on every document', to: '/settings/company', testId: 'start-company' },
+    { done: !!company?.logo, label: 'Upload your logo', hint: 'Optional — makes documents look like yours', to: '/settings/company', testId: 'start-logo' },
+    { done: false, label: 'Create your first invoice', hint: 'Takes about a minute', to: `/doc/new/${invoice}`, testId: 'start-invoice' },
+  ];
+  const close = () => {
+    try {
+      localStorage.setItem(GETTING_STARTED_KEY, '1');
+    } catch {
+      /* ignore */
+    }
+    setHidden(true);
+  };
+  return (
+    <section className="card getting-started" data-testid="getting-started">
+      <div className="card-header">
+        <h2>Get started</h2>
+        <button className="icon-btn" onClick={close} aria-label="Hide Get started" title="Hide">
+          <Icon name="x" size={16} />
+        </button>
+      </div>
+      <ol className="start-steps">
+        {steps.map((s) => (
+          <li key={s.testId} className={s.done ? 'done' : ''}>
+            <button className="start-step" onClick={() => navigate(s.to)} data-testid={s.testId}>
+              <span className="start-check">{s.done ? <Icon name="check" size={14} /> : null}</span>
+              <span>
+                <strong>{s.label}</strong>
+                <small className="muted">{s.hint}</small>
+              </span>
+              <Icon name="chevronRight" size={16} />
+            </button>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 export default function DashboardPage() {
   const { settings, updateSettings } = useAppData();
   const { navigate } = useRouter();
@@ -159,6 +216,7 @@ export default function DashboardPage() {
           </div>
         }
       />
+      <GettingStarted stats={stats} />
       <div className="type-cards" style={{ '--cols': cardColumns(types.length) }} data-testid="type-cards">
         {types.map((t) => (
           <div key={t.id} className="type-count-card" data-testid={`card-${t.id}`}>

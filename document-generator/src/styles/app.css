@@ -4221,3 +4221,16 @@ tr.clickable {
 /* Party profile: Ledger / Unpaid bills tabs */
 .party-tabs { align-self: flex-start; }
 .party-tabs button { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; font-weight: 600; }
+
+/* Dashboard → Get started (until the first own document) */
+.getting-started .card-header { padding-bottom: 4px; }
+.start-steps { list-style: none; margin: 0; padding: 0 12px 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.start-step {
+  width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; padding: 12px; border-radius: var(--radius);
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; cursor: pointer;
+}
+.start-step:hover { border-color: var(--accent); }
+.start-step > span:nth-child(2) { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.start-check { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--border-strong); display: grid; place-items: center; color: #fff; }
+.start-steps li.done .start-check { background: var(--success); border-color: var(--success); }
+.start-steps li.done strong { text-decoration: line-through; color: var(--muted); }

@@ -311,7 +311,8 @@ textarea.input {
 .segmented {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: 1fr;
+  /* Columns as wide as their label (the rest shared out): "This month" stays on one line on small phones. */
+  grid-auto-columns: auto;
   padding: 4px;
   gap: 4px;
   border-radius: 12px;
@@ -321,6 +322,8 @@ textarea.input {
   border: 0;
   background: none;
   min-height: 40px;
+  padding: 0 8px;
+  white-space: nowrap;
   border-radius: 9px;
   font-weight: 600;
   color: var(--text-2);
@@ -2306,3 +2309,8 @@ html.docgen-native .sheet-top { padding-top: 4px; }
 .summary-rank-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .summary-rank-bar { height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
 .summary-rank-bar span { display: block; height: 100%; background: var(--brand); border-radius: 99px; }
+
+/* A screen with the round + button: room below the last card so the button never covers it. */
+.page:has(~ .fab) {
+  padding-bottom: 84px;
+}
