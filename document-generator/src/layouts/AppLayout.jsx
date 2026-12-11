@@ -10,7 +10,7 @@ import { APP_CONFIG } from '../config/appConfig.js';
 import { openExternal } from '../services/systemService.js';
 import TrialLine from '../features/license/TrialLine.jsx';
 import BrandName from '../components/BrandName.jsx';
-import { enabledModules } from '../config/partyModules.js';
+import { enabledModules, orderDocsOn } from '../config/partyModules.js';
 
 const NAV = [
   { to: '/dashboard', label: 'Dashboard', icon: 'dashboard', match: ['/dashboard'] },
@@ -130,6 +130,7 @@ export default function AppLayout({ children }) {
           {/* Customers / Vendors appear here once switched on; + Add More leads to Settings-style feature switches. */}
           {enabledModules(settings).length > 0 &&
             navItem({ to: '/parties/all', label: 'Customers & Vendors', icon: 'users', match: ['/parties/all', '/parties/customer', '/parties/vendor', '/party'] })}
+          {orderDocsOn(settings) && navItem({ to: '/orderdocs', label: 'Order Documents', icon: 'file-check', match: ['/orderdocs'] })}
           {(
             <Link
               to="/parties"

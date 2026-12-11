@@ -14,15 +14,16 @@ import { useMoney } from './PartyLedger.jsx';
 
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-/** This month, last month, this financial year (April–March) or everything. */
-export function periodRange(id, today = new Date()) {
+/** This month, last month, this financial year (starting in `fyStart`, 1–12: April in India, January in the UAE …) or everything. */
+export function periodRange(id, today = new Date(), fyStart = 4) {
   const y = today.getFullYear();
   const m = today.getMonth();
   if (id === 'month') return { from: iso(new Date(y, m, 1)), to: iso(new Date(y, m + 1, 0)) };
   if (id === 'last') return { from: iso(new Date(y, m - 1, 1)), to: iso(new Date(y, m, 0)) };
   if (id === 'year') {
-    const start = m >= 3 ? y : y - 1;
-    return { from: `${start}-04-01`, to: `${start + 1}-03-31` };
+    const first = Math.min(12, Math.max(1, Number(fyStart) || 4)) - 1;
+    const start = m >= first ? y : y - 1;
+    return { from: iso(new Date(start, first, 1)), to: iso(new Date(start + 1, first, 0)) };
   }
   return { from: '', to: '' };
 }
@@ -51,7 +52,7 @@ export default function Reports() {
   const money = useMoney();
   const [period, setPeriod] = useState('month');
   const [data, setData] = useState(null);
-  const range = periodRange(period);
+  const range = periodRange(period, new Date(), settings.fiscalYearStartMonth);
 
   useEffect(() => {
     let live = true;

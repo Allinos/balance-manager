@@ -1,0 +1,94 @@
+/* ==========================================================================
+   Order Documents: library, editor and the A4 sheet (letters, certificates, notices, agreements)
+   ========================================================================== */
+
+.od-toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.od-cats { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.od-cat {
+  display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text-2); font: inherit; font-size: 13px; cursor: pointer;
+}
+.od-cat:hover { border-color: var(--border-strong); color: var(--text); }
+.od-cat.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.od-count { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); color: var(--muted); }
+.od-cat.active .od-count { background: rgba(255, 255, 255, 0.22); color: #fff; }
+.od-group { margin-bottom: 24px; }
+.od-group-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 15px; margin: 0 0 10px; }
+.od-group-title .muted { font-weight: 400; }
+.od-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.od-card {
+  display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 14px; border-radius: var(--radius);
+  border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; cursor: pointer;
+  box-shadow: var(--shadow); transition: border-color 0.12s, transform 0.12s;
+}
+.od-card:hover, .od-card:focus-visible { border-color: var(--accent); transform: translateY(-1px); }
+.od-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.od-badge { flex: none; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+
+.od-body-grid { grid-template-columns: minmax(320px, 400px) minmax(0, 1fr) !important; }
+.od-form { position: sticky; top: 64px; max-height: calc(100vh - 84px); overflow: auto; padding-right: 4px; gap: 12px; }
+.od-desc { margin: 0; }
+.od-wording { border-top: 1px solid var(--border); padding-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.od-wording textarea { font-family: inherit; line-height: 1.5; }
+.od-paper-col { min-width: 0; }
+.od-preview { width: 100%; }
+.od-preview-sizer { position: relative; overflow: hidden; }
+.od-preview-paper { width: 210mm; transform-origin: top left; box-shadow: var(--shadow-lg); background: #fff; }
+@media (max-width: 1000px) {
+  .od-body-grid { grid-template-columns: minmax(0, 1fr) !important; }
+  .od-form { position: static; max-height: none; }
+}
+
+/* ------------------------------------------------------------------ sheet */
+.od-sheet {
+  --od-accent: #1f4fd8;
+  box-sizing: border-box; width: 210mm; min-height: 297mm; padding: 16mm 18mm 18mm; background: #fff; color: #1b1e24;
+  font-family: 'Inter', 'Segoe UI', Arial, sans-serif; font-size: 10.5pt; line-height: 1.55;
+}
+.od-head { display: flex; align-items: center; gap: 14px; padding-bottom: 10px; border-bottom: 2.5px solid var(--od-accent); margin-bottom: 14px; }
+.od-logo { max-height: 62px; max-width: 140px; object-fit: contain; }
+.od-head-text { flex: 1; text-align: right; }
+.od-company { font-size: 18pt; font-weight: 700; color: var(--od-accent); letter-spacing: 0.2px; line-height: 1.2; }
+.od-legal { font-size: 9pt; color: #4b5260; }
+.od-addr, .od-contact { font-size: 8.5pt; color: #4b5260; line-height: 1.45; }
+.od-refline { display: flex; justify-content: space-between; font-size: 9.5pt; margin-bottom: 16px; }
+.od-title { text-align: center; font-size: 15pt; letter-spacing: 1.5px; text-transform: uppercase; margin: 8px 0 18px; color: #1b1e24; }
+.od-certificate .od-title { font-size: 17pt; padding: 8px 0; border-top: 1px solid #cfd4dc; border-bottom: 1px solid #cfd4dc; }
+.od-title-memo { margin-top: 4px; }
+.od-to { margin-bottom: 14px; }
+.od-to-name { font-weight: 600; }
+.od-subject { margin: 4px 0 14px; }
+.od-p { margin: 0 0 10px; text-align: justify; }
+.od-center { text-align: center; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; }
+.od-salute { margin-bottom: 12px; }
+.od-h { font-size: 11pt; margin: 14px 0 6px; color: #1b1e24; }
+.od-list { margin: 0 0 10px; padding-left: 22px; }
+.od-list li { margin-bottom: 4px; }
+.od-table { width: 100%; border-collapse: collapse; margin: 4px 0 12px; font-size: 9.5pt; }
+.od-table th, .od-table td { border: 1px solid #cfd4dc; padding: 5px 8px; text-align: left; }
+.od-table th { background: #f3f5f9; }
+.od-table td:not(:first-child), .od-table th:not(:first-child) { text-align: right; }
+.od-memo { width: 100%; border-collapse: collapse; margin-bottom: 16px; font-size: 10pt; }
+.od-memo th { width: 90px; text-align: left; padding: 5px 8px; background: #f3f5f9; border: 1px solid #cfd4dc; }
+.od-memo td { padding: 5px 8px; border: 1px solid #cfd4dc; }
+.od-sign { margin-top: 26px; break-inside: avoid; }
+.od-sign-for { font-weight: 600; margin-top: 4px; }
+.od-sign-space { position: relative; height: 62px; }
+.od-signature { position: absolute; left: 0; bottom: 2px; max-height: 56px; max-width: 170px; }
+.od-stamp { position: absolute; left: 120px; bottom: 0; max-height: 64px; opacity: 0.85; }
+.od-sign-name { font-weight: 600; }
+.od-sign-title { color: #4b5260; }
+.od-encl { margin-top: 18px; font-size: 9.5pt; }
+.od-accept { margin-top: 22px; padding-top: 12px; border-top: 1px dashed #9aa1ad; break-inside: avoid; font-size: 9.5pt; }
+.od-accept-title { font-weight: 700; text-transform: uppercase; letter-spacing: 1px; font-size: 9pt; margin-bottom: 6px; }
+.od-accept-sign { display: flex; justify-content: space-between; margin-top: 26px; }
+.od-parties { margin-bottom: 8px; }
+.od-agree-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 26px 40px; margin-top: 30px; break-inside: avoid; }
+.od-agree-box .od-line { border-bottom: 1px solid #1b1e24; height: 46px; margin: 4px 0 6px; }
+.od-muted { color: #4b5260; font-size: 9pt; }
+
+@media print {
+  .od-body-grid, .od-paper-col, .od-preview, .od-preview-sizer { display: block !important; height: auto !important; overflow: visible !important; padding: 0 !important; margin: 0 !important; }
+  .od-preview-paper { transform: none !important; width: auto !important; box-shadow: none !important; }
+  .od-sheet { width: 100% !important; min-height: 0 !important; padding: 0 !important; }
+}

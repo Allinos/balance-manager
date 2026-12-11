@@ -5,6 +5,7 @@ import { DOCUMENT_TYPES, TEMPLATES, getType } from '@desktop/config/documentType
 import TemplateCards from '@desktop/components/TemplateCards.jsx';
 import { docSettingFieldsFor, resolveDocSettings } from '@desktop/config/defaults.js';
 import { STATE_NAMES, stateCode } from '@desktop/config/states.js';
+import { bankCodeLabel, countryOf, countryOptions, regionOptions } from '@desktop/config/countries.js';
 import { saveCompany, saveDocSettings } from '@desktop/services/settingsService.js';
 import { Field, Input, Picker, Segmented, Select, TextArea, Toggle, useUi } from '../../components/ui.jsx';
 import { ImagePicker, SamplePreview } from '../../components/docs.jsx';
@@ -36,6 +37,8 @@ export function CompanySection() {
       toast(e.message, 'bad');
     }
   };
+  const country = countryOf(c);
+  const india = country.code === 'IN';
   return (
     <>
       <div className="page form" data-testid="settings-company">
@@ -65,16 +68,16 @@ export function CompanySection() {
           <Field label="City">
             <Input placeholder="e.g. Bengaluru" value={c.city} onChange={(v) => set({ city: v })} />
           </Field>
-          <Field label="PIN / ZIP">
-            <Input placeholder="e.g. 560058" value={c.pin} onChange={(v) => set({ pin: v })} inputMode="numeric" />
+          <Field label={india ? 'PIN code' : country.postal}>
+            <Input placeholder={india ? 'e.g. 560058' : ''} value={c.pin} onChange={(v) => set({ pin: v })} inputMode="numeric" />
           </Field>
         </div>
-        <Field label="State" hint={settings.taxSystem === 'GST' ? 'Decides CGST + SGST or IGST automatically' : ''}>
-          <Picker value={c.state} onChange={(v) => set({ state: v || '' })} options={stateOptions} placeholder="Choose state" title="State" creatable clearable testId="company-state" />
+        <Field label={country.region} hint={settings.taxSystem === 'GST' ? 'Decides CGST + SGST or IGST automatically' : ''}>
+          <Picker value={c.state} onChange={(v) => set({ state: v || '' })} options={india ? stateOptions : regionOptions(country)} placeholder={`Choose ${country.region.toLowerCase()}`} title={country.region} creatable clearable testId="company-state" />
         </Field>
         <div className="grid-2">
           <Field label="Country">
-            <Input placeholder="e.g. India" value={c.country} onChange={(v) => set({ country: v })} />
+            <Picker value={c.country} onChange={(v) => set({ country: v || '' })} options={countryOptions()} title="Country" creatable clearable testId="company-country" />
           </Field>
           <Field label="Phone">
             <Input placeholder="e.g. 98450 12345" type="tel" value={c.phone} onChange={(v) => set({ phone: v })} data-testid="company-phone" />
@@ -86,6 +89,7 @@ export function CompanySection() {
         <Field label="Website">
           <Input placeholder="e.g. www.yourcompany.in" value={c.website} onChange={(v) => set({ website: v })} autoCapitalize="none" />
         </Field>
+        {(india || c.gstin || c.pan) && (
         <div className="grid-2">
           <Field label="GSTIN">
             <Input placeholder="e.g. 29AAACS1234K1Z9" value={c.gstin} onChange={(v) => set({ gstin: v.toUpperCase() })} maxLength={15} data-testid="company-gstin" />
@@ -94,14 +98,17 @@ export function CompanySection() {
             <Input placeholder="e.g. AAACS1234K" value={c.pan} onChange={(v) => set({ pan: v.toUpperCase() })} maxLength={10} />
           </Field>
         </div>
-        <Field label="VAT number">
-          <Input placeholder="e.g. 100123456700003" value={c.vat_number} onChange={(v) => set({ vat_number: v })} />
+        )}
+        <Field label={india ? 'VAT number' : country.taxId}>
+          <Input placeholder={india ? 'e.g. 100123456700003' : 'Printed on your documents'} value={c.vat_number} onChange={(v) => set({ vat_number: v })} data-testid="company-taxno" />
         </Field>
 
-        <div className="section-label">Bank details & UPI</div>
-        <Field label="UPI ID" hint="For the UPI payment QR code on invoices">
-          <Input value={c.upi_id} onChange={(v) => set({ upi_id: v })} placeholder="yourname@okhdfcbank" autoCapitalize="none" data-testid="company-upi" />
-        </Field>
+        <div className="section-label">{india ? 'Bank details & UPI' : 'Bank details'}</div>
+        {(india || c.upi_id) && (
+          <Field label="UPI ID" hint="For the UPI payment QR code on invoices">
+            <Input value={c.upi_id} onChange={(v) => set({ upi_id: v })} placeholder="yourname@okhdfcbank" autoCapitalize="none" data-testid="company-upi" />
+          </Field>
+        )}
         <div className="grid-2">
           <Field label="Bank name">
             <Input placeholder="e.g. State Bank of India" value={c.bank_name} onChange={(v) => set({ bank_name: v })} data-testid="company-bank-name" />
@@ -117,8 +124,8 @@ export function CompanySection() {
           <Field label="Account number">
             <Input placeholder="e.g. 38291045671" value={c.account_number} onChange={(v) => set({ account_number: v })} inputMode="numeric" data-testid="company-account-number" />
           </Field>
-          <Field label="IFSC">
-            <Input placeholder="e.g. SBIN0001234" value={c.ifsc} onChange={(v) => set({ ifsc: v.toUpperCase() })} maxLength={11} data-testid="company-ifsc" />
+          <Field label={bankCodeLabel(c)}>
+            <Input placeholder={india ? 'e.g. SBIN0001234' : ''} value={c.ifsc} onChange={(v) => set({ ifsc: v.toUpperCase() })} maxLength={india ? 11 : 20} data-testid="company-ifsc" />
           </Field>
           <Field label="SWIFT">
             <Input placeholder="e.g. SBININBB" value={c.swift} onChange={(v) => set({ swift: v.toUpperCase() })} />

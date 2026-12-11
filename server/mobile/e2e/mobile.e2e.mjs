@@ -152,7 +152,7 @@ try {
   await a.page.getByTestId('setup-save').click();
   await a.page.getByTestId('dashboard').waitFor();
   check(/Licensed · 36[56] days left/.test(await a.page.getByTestId('license-chip').textContent()), 'dashboard shows the license validity');
-  check((await a.page.getByTestId('type-cards').locator('.type-card').count()) === 8, 'dashboard: 8 document-type cards for a trading business');
+  check((await a.page.getByTestId('type-cards').locator('.type-card').count()) === 4, 'dashboard: 4 document-type cards for a trading business');
   const stored = await a.page.evaluate(() => JSON.parse(localStorage.getItem('docgen.mobile.license')));
   check(stored.key === license.code && stored.expiresAt && stored.startedAt, 'license key, start and expiry kept in local storage');
   const sealed = await a.page.evaluate(
@@ -885,7 +885,9 @@ try {
   check(true, 'per-type settings (title of the delivery challan)');
   await a.page.getByTestId('back').click();
   await a.page.getByTestId('tab-dashboard').click();
-  await a.page.getByTestId('create-DELIVERY_CHALLAN').click();
+  // Home shows four cards; the challan is in + New.
+  await a.page.getByTestId('fab-new').click();
+  await a.page.getByTestId('new-DELIVERY_CHALLAN').click();
   await a.page.getByTestId('party-name').fill('Site office');
   await a.page.getByTestId('item-name-0').fill('Teak Dining Table');
   await pick(a.page, 'item-unit-0', 'Box');

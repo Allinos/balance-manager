@@ -16,14 +16,15 @@ import SummaryCards, { SUMMARY_CARDS, summaryCardsOf } from '../components/Summa
 import { useApp } from '../data.jsx';
 import { copyText, emailShareUrl, promoMessage, shareLinksFor, whatsappShareUrl } from '@desktop/config/referral.js';
 
-const MAX_CARDS = 12;
-const DEFAULT_CARDS = 8;
+/** Home shows four document cards (two rows of two): the rest are one tap away in + New and Documents. */
+const MAX_CARDS = 4;
+const DEFAULT_CARDS = 4;
 
 /** Document types on the Dashboard (Customize), in registry order — same rule as the desktop. */
 export function dashboardTypes(settings) {
   const known = new Set(DOCUMENT_TYPES.map((t) => t.id));
   const chosen = (settings.dashboardTypes || []).filter((id) => known.has(id));
-  if (chosen.length) return DOCUMENT_TYPES.filter((t) => chosen.includes(t.id));
+  if (chosen.length) return DOCUMENT_TYPES.filter((t) => chosen.includes(t.id)).slice(0, MAX_CARDS);
   const business = BUSINESS_TYPES.find((b) => b.id === settings.businessType) || BUSINESS_TYPES[0];
   const preferred = settings.visibleDocTypes?.length ? settings.visibleDocTypes : business.types;
   const cards = DOCUMENT_TYPES.filter((t) => preferred.includes(t.id));

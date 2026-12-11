@@ -7,6 +7,7 @@
  */
 
 import { shipToOf } from '../config/shipping.js';
+import { bankCodeLabel, vatNumberLabel } from '../config/countries.js';
 import { formatMoney, formatQty, formatRate } from '../utils/format.js';
 import { formatDate } from '../utils/dates.js';
 import { amountInWords } from '../utils/numberToWords.js';
@@ -53,7 +54,7 @@ export function CompanyBlock({ company }) {
   const ids = [
     company.gstin && `GSTIN: ${company.gstin}`,
     company.pan && `PAN: ${company.pan}`,
-    company.vat_number && `VAT: ${company.vat_number}`,
+    company.vat_number && `${vatNumberLabel(company)}: ${company.vat_number}`,
   ].filter(Boolean);
   return (
     <div className="doc-company">
@@ -328,7 +329,7 @@ export function BankDetails({ company }) {
     ['Bank', company.bank_name],
     ['A/c Holder', company.account_holder],
     ['A/c No.', company.account_number],
-    ['IFSC', company.ifsc],
+    [bankCodeLabel(company), company.ifsc],
     ['SWIFT', company.swift],
     ['IBAN', company.iban],
     ['Branch', company.branch],

@@ -1562,3 +1562,100 @@ mod tests {
         assert!(validate_backup(&other).is_err());
     }
 }
+
+// ---------------------------------------------------------------------------
+// Order Documents (letters, certificates, notices and agreements from the template library)
+// ---------------------------------------------------------------------------
+
+const ORDER_DOC_COLUMNS: &[&str] = &["template_id", "category", "title", "recipient", "ref_no", "letter_date", "fields", "subject", "body"];
+
+/// Saved order documents, newest first. Filter: `search` (title, recipient, reference), `category`, `deleted`.
+#[tauri::command]
+pub fn order_docs_list(db: State<'_, Db>, filter: Option<Value>) -> AppResult<Vec<Value>> {
+    let f = filter.unwrap_or(json!({}));
+    let deleted = f.get("deleted").and_then(Value::as_bool).unwrap_or(false);
+    let mut sql = String::from(
+        "SELECT id, template_id, category, title, recipient, ref_no, letter_date, created_at, updated_at, deleted_at
+           FROM order_documents WHERE ",
+    );
+    sql.push_str(if deleted { "deleted_at IS NOT NULL" } else { "deleted_at IS NULL" });
+    let mut args: Vec<SqlValue> = Vec::new();
+    let category = f.get("category").and_then(Value::as_str).unwrap_or("").trim();
+    if !category.is_empty() {
+        sql.push_str(" AND category = ?");
+        args.push(text(category));
+    }
+    let search = f.get("search").and_then(Value::as_str).unwrap_or("").trim().to_string();
+    if !search.is_empty() {
+        sql.push_str(" AND (title LIKE ? ESCAPE '\\' OR recipient LIKE ? ESCAPE '\\' OR ref_no LIKE ? ESCAPE '\\')");
+        let pat = like_pattern(&search);
+        for _ in 0..3 {
+            args.push(text(&pat));
+        }
+    }
+    sql.push_str(" ORDER BY letter_date DESC, id DESC LIMIT 5000");
+    db.with(|c| query_json(c, &sql, &args))
+}
+
+#[tauri::command]
+pub fn order_doc_get(db: State<'_, Db>, id: i64) -> AppResult<Value> {
+    db.with(|c| {
+        query_one(c, "SELECT * FROM order_documents WHERE id = ?1", &[SqlValue::Integer(id)])?
+            .ok_or_else(|| AppError::new("This document no longer exists."))
+    })
+}
+
+/// Save an order document. A new one without a reference number gets the next one: REF/<year>/<0001>.
+#[tauri::command]
+pub fn order_doc_save(db: State<'_, Db>, doc: Value) -> AppResult<Value> {
+    let data = as_object(&doc)?;
+    let template = str_field(data, "template_id").trim();
+    if template.is_empty() || template.len() > 80 {
+        return Err(AppError::new("Choose a template first."));
+    }
+    let mut data = data.clone();
+    if let Some(v) = data.get("fields") {
+        if !v.is_string() {
+            data.insert("fields".into(), Value::String(v.to_string()));
+        }
+    }
+    for (key, max) in [("title", 200usize), ("recipient", 200), ("ref_no", 60), ("subject", 500), ("body", 200_000)] {
+        if str_field(&data, key).chars().count() > max {
+            return Err(AppError::new(format!("The {} is too long.", key.replace('_', " "))));
+        }
+    }
+    db.with(|c| {
+        if get_id(&data).is_none() && str_field(&data, "ref_no").trim().is_empty() {
+            let date = str_field(&data, "letter_date");
+            let year = if date.len() >= 4 { date[..4].to_string() } else { now()[..4].to_string() };
+            let prefix = format!("REF/{year}/");
+            let count: i64 = c.query_row(
+                "SELECT COALESCE(MAX(CAST(substr(ref_no, ?2) AS INTEGER)), 0) FROM order_documents WHERE ref_no LIKE ?1",
+                rusqlite::params![format!("{prefix}%"), prefix.len() as i64 + 1],
+                |r| r.get(0),
+            )?;
+            data.insert("ref_no".into(), Value::String(format!("REF/{year}/{:04}", count + 1)));
+        }
+        let id = upsert(c, "order_documents", get_id(&data), &data, ORDER_DOC_COLUMNS, true)?;
+        query_one(c, "SELECT * FROM order_documents WHERE id = ?1", &[SqlValue::Integer(id)])?
+            .ok_or_else(|| AppError::new("The document could not be saved."))
+    })
+}
+
+/// Move to the bin (`restore: false`), restore, or delete for good (`purge: true`, only from the bin).
+#[tauri::command]
+pub fn order_doc_delete(db: State<'_, Db>, id: i64, restore: Option<bool>, purge: Option<bool>) -> AppResult<()> {
+    db.with(|c| {
+        let changed = if purge == Some(true) {
+            c.execute("DELETE FROM order_documents WHERE id = ?1 AND deleted_at IS NOT NULL", [id])?
+        } else if restore == Some(true) {
+            c.execute("UPDATE order_documents SET deleted_at = NULL, updated_at = ?1 WHERE id = ?2", rusqlite::params![now(), id])?
+        } else {
+            c.execute("UPDATE order_documents SET deleted_at = ?1, updated_at = ?1 WHERE id = ?2", rusqlite::params![now(), id])?
+        };
+        if changed == 0 {
+            return Err(AppError::new("This document no longer exists."));
+        }
+        Ok(())
+    })
+}

@@ -29,6 +29,7 @@ pub const MIGRATIONS: &[(i64, &str, &str)] = &[
     ),
     (5, "migration_005_parties", include_str!("../migrations/005_parties.sql")),
     (6, "migration_006_ledger", include_str!("../migrations/006_ledger.sql")),
+    (7, "migration_007_order_documents", include_str!("../migrations/007_order_documents.sql")),
 ];
 
 /// User-facing error. `message` is always friendly; technical detail goes to the log file.

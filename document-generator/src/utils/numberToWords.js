@@ -41,6 +41,13 @@ export const CURRENCY_WORDS = {
   CNY: { major: ['Yuan', 'Yuan'], minor: ['Fen', 'Fen'], system: 'international' },
   ZAR: { major: ['Rand', 'Rand'], minor: ['Cent', 'Cents'], system: 'international' },
   CHF: { major: ['Franc', 'Francs'], minor: ['Centime', 'Centimes'], system: 'international' },
+  BHD: { major: ['Dinar', 'Dinars'], minor: ['Fils', 'Fils'], system: 'international' },
+  NZD: { major: ['Dollar', 'Dollars'], minor: ['Cent', 'Cents'], system: 'international' },
+  MYR: { major: ['Ringgit', 'Ringgit'], minor: ['Sen', 'Sen'], system: 'international' },
+  KES: { major: ['Shilling', 'Shillings'], minor: ['Cent', 'Cents'], system: 'international' },
+  NGN: { major: ['Naira', 'Naira'], minor: ['Kobo', 'Kobo'], system: 'international' },
+  PHP: { major: ['Peso', 'Pesos'], minor: ['Centavo', 'Centavos'], system: 'international' },
+  IDR: { major: ['Rupiah', 'Rupiah'], minor: ['Sen', 'Sen'], system: 'international' },
 };
 
 function belowThousand(n) {

@@ -14,6 +14,8 @@ import SettingsPage from './features/settings/SettingsPage.jsx';
 import HelpPage from './features/help/HelpPage.jsx';
 import PartiesPage, { PartyModulesPage } from './features/parties/PartiesPage.jsx';
 import PartyLedgerPage from './features/parties/PartyLedgerPage.jsx';
+import OrderDocsPage from './features/orderdocs/OrderDocsPage.jsx';
+import OrderDocEditor from './features/orderdocs/OrderDocEditor.jsx';
 import AdManager from './features/ads/AdManager.jsx';
 import ActivationRequired from './features/license/ActivationRequired.jsx';
 import { useServerSync } from './hooks/useServerSync.js';
@@ -27,6 +29,9 @@ const ROUTES = [
   ['/parties', PartyModulesPage],
   ['/parties/:kind', PartiesPage],
   ['/party/:id', PartyLedgerPage],
+  ['/orderdocs', OrderDocsPage],
+  ['/orderdocs/new/:template', OrderDocEditor],
+  ['/orderdocs/:id', OrderDocEditor],
   ['/help', HelpPage],
   ['/settings', SettingsPage],
   ['/settings/:section', SettingsPage],

@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import Icon from '../../components/Icon.jsx';
 import { Field, TextArea, TextInput } from '../../components/Form.jsx';
-import { INDIAN_STATES } from '../../config/defaults.js';
+import SearchSelect from '../../components/SearchSelect.jsx';
+import { STATE_NAMES } from '../../config/states.js';
+import { bankCodeLabel, countryOf, countryOptions } from '../../config/countries.js';
 import { pickImage, saveCompany } from '../../services/settingsService.js';
 import { useAppData } from '../../hooks/useAppData.jsx';
 import { useToast } from '../../hooks/useUi.jsx';
@@ -54,6 +56,9 @@ export default function CompanySettings() {
     setDirty(true);
   };
   const gst = settings.taxSystem === 'GST';
+  const country = countryOf(c);
+  const india = country.code === 'IN';
+  const regions = india ? STATE_NAMES : country.regions || [];
 
   const save = async () => {
     try {
@@ -96,14 +101,14 @@ export default function CompanySettings() {
         <Field label="City">
           <TextInput placeholder="e.g. Bengaluru" value={c.city} onChange={(v) => set({ city: v })} />
         </Field>
-        <Field label="State" hint={gst ? 'Used to choose CGST+SGST or IGST automatically' : ''}>
-          <TextInput placeholder="e.g. Karnataka" value={c.state} onChange={(v) => set({ state: v })} list="company-states" />
+        <Field label={country.region} hint={gst ? 'Used to choose CGST+SGST or IGST automatically' : ''}>
+          <TextInput placeholder={india ? 'e.g. Karnataka' : ''} value={c.state} onChange={(v) => set({ state: v })} list="company-states" />
         </Field>
-        <Field label="PIN / ZIP code">
-          <TextInput placeholder="e.g. 560058" value={c.pin} onChange={(v) => set({ pin: v })} />
+        <Field label={india ? 'PIN code' : country.postal}>
+          <TextInput placeholder={india ? 'e.g. 560058' : ''} value={c.pin} onChange={(v) => set({ pin: v })} />
         </Field>
-        <Field label="Country">
-          <TextInput placeholder="e.g. India" value={c.country} onChange={(v) => set({ country: v })} />
+        <Field label="Country" hint="Changes the labels here; tax and currency are in Settings → Tax and Currency">
+          <SearchSelect value={c.country} onChange={(v) => set({ country: v || '' })} options={countryOptions()} creatable clearable testId="company-country" />
         </Field>
         <Field label="Email">
           <TextInput placeholder="e.g. sales@yourcompany.in" type="email" value={c.email} onChange={(v) => set({ email: v })} />
@@ -111,18 +116,22 @@ export default function CompanySettings() {
         <Field label="Website">
           <TextInput placeholder="e.g. www.yourcompany.in" value={c.website} onChange={(v) => set({ website: v })} />
         </Field>
-        <Field label="GSTIN">
-          <TextInput placeholder="e.g. 29AAACS1234K1Z9" value={c.gstin} onChange={(v) => set({ gstin: v.toUpperCase() })} />
-        </Field>
-        <Field label="PAN" help="Your 10-character Permanent Account Number. Printed as “Company's PAN” on GST invoices.">
-          <TextInput placeholder="e.g. AAACS1234K" value={c.pan} onChange={(v) => set({ pan: v.toUpperCase() })} />
-        </Field>
-        <Field label="VAT number">
-          <TextInput placeholder="e.g. 100123456700003" value={c.vat_number} onChange={(v) => set({ vat_number: v })} />
+        {(india || c.gstin) && (
+          <Field label="GSTIN">
+            <TextInput placeholder="e.g. 29AAACS1234K1Z9" value={c.gstin} onChange={(v) => set({ gstin: v.toUpperCase() })} />
+          </Field>
+        )}
+        {(india || c.pan) && (
+          <Field label="PAN" help="Your 10-character Permanent Account Number. Printed as “Company's PAN” on GST invoices.">
+            <TextInput placeholder="e.g. AAACS1234K" value={c.pan} onChange={(v) => set({ pan: v.toUpperCase() })} />
+          </Field>
+        )}
+        <Field label={india ? 'VAT number' : country.taxId} hint={india ? '' : 'Printed on your documents'}>
+          <TextInput placeholder={india ? 'e.g. 100123456700003' : ''} value={c.vat_number} onChange={(v) => set({ vat_number: v })} data-testid="company-taxno" />
         </Field>
       </div>
       <datalist id="company-states">
-        {INDIAN_STATES.map((s) => (
+        {regions.map((s) => (
           <option key={s} value={s} />
         ))}
       </datalist>
@@ -138,15 +147,17 @@ export default function CompanySettings() {
         <Field label="Account number">
           <TextInput placeholder="e.g. 38291045671" value={c.account_number} onChange={(v) => set({ account_number: v })} data-testid="company-account-number" />
         </Field>
-        <Field label="IFSC" help="11-character bank branch code, printed with your bank details so customers can pay by NEFT/RTGS.">
-          <TextInput placeholder="e.g. SBIN0001234" value={c.ifsc} onChange={(v) => set({ ifsc: v.toUpperCase() })} data-testid="company-ifsc" />
+        <Field label={bankCodeLabel(c)} help={india ? '11-character bank branch code, printed with your bank details so customers can pay by NEFT/RTGS.' : undefined}>
+          <TextInput placeholder={india ? 'e.g. SBIN0001234' : ''} value={c.ifsc} onChange={(v) => set({ ifsc: v.toUpperCase() })} data-testid="company-ifsc" />
         </Field>
         <Field label="Branch">
           <TextInput placeholder="e.g. Peenya Industrial Area" value={c.branch} onChange={(v) => set({ branch: v })} />
         </Field>
+        {(india || c.upi_id) && (
         <Field label="UPI ID" hint="Used for the optional UPI payment QR code">
           <TextInput placeholder="e.g. yourname@sbi" value={c.upi_id} onChange={(v) => set({ upi_id: v })} data-testid="company-upi" />
         </Field>
+        )}
         <Field label="SWIFT">
           <TextInput placeholder="e.g. SBININBB" value={c.swift} onChange={(v) => set({ swift: v.toUpperCase() })} />
         </Field>

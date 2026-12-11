@@ -19,6 +19,7 @@
  */
 
 import { shipToOf } from '../config/shipping.js';
+import { bankCodeLabel } from '../config/countries.js';
 import { formatMoney, formatQty, formatRate } from '../utils/format.js';
 import { formatDate } from '../utils/dates.js';
 import { amountInWords } from '../utils/numberToWords.js';
@@ -533,7 +534,7 @@ export default function TallyProDocument({ payload, type, qr, compact = false, c
                         )}
                         {(company.branch || company.ifsc) && (
                           <div>
-                            Branch &amp; IFS Code <span className="tp-colon">:</span> <strong>{[company.branch, company.ifsc].filter(Boolean).join(' & ')}</strong>
+                            Branch &amp; {bankCodeLabel(company) === 'IFSC' ? 'IFS Code' : bankCodeLabel(company)} <span className="tp-colon">:</span> <strong>{[company.branch, company.ifsc].filter(Boolean).join(' & ')}</strong>
                           </div>
                         )}
                         {company.upi_id && (

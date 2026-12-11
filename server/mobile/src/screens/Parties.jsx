@@ -8,7 +8,8 @@
 import { native } from '../lib/native.js';
 import { DueRemindersSwitch, SmsSwitch } from './Android.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { STATE_NAMES, isValidGstin, stateCode, stateFromGstin } from '@desktop/config/states.js';
+import { isValidGstin, stateFromGstin } from '@desktop/config/states.js';
+import { regionLabelOf, stateOptionsFor } from '@desktop/config/countries.js';
 import { LEDGER_FEATURE, PARTY_FEATURE, PARTY_KIND_OPTIONS, enabledModules, partyFeatureOn, partyFeatureValue } from '@desktop/config/partyModules.js';
 import { ledgerOn } from '@desktop/services/billPayment.js';
 import { archiveParty, deleteParty, queryParties, saveParty } from '@desktop/services/catalogService.js';
@@ -21,10 +22,11 @@ import { useMoney } from './PartyLedger.jsx';
 import { Empty, Field, Header, Input, Picker, Segmented, Sheet, Spinner, TextArea, Toggle, back, go, useUi } from '../components/ui.jsx';
 import { useApp } from '../data.jsx';
 
-const stateOptions = STATE_NAMES.map((s) => ({ value: s, label: s, hint: stateCode(s) }));
 const emptyParty = (kind) => ({ name: '', company_name: '', phone: '', email: '', gstin: '', tax_id: '', state: '', address: '', shipping_address: '', kind, notes: '' });
 
 export function PartySheet({ initial, taxSystem, onClose, onSaved, onDelete }) {
+  const { company } = useApp();
+  const stateOptions = stateOptionsFor(company);
   const { toast } = useUi();
   const [p, setP] = useState(initial);
   const [saving, setSaving] = useState(false);
@@ -82,7 +84,7 @@ export function PartySheet({ initial, taxSystem, onClose, onSaved, onDelete }) {
           </Field>
         )}
         <Field label="State">
-          <Picker value={p.state} onChange={(v) => set({ state: v || '' })} options={stateOptions} placeholder="Choose state" title="State" creatable clearable testId="party-form-state" />
+          <Picker value={p.state} onChange={(v) => set({ state: v || '' })} options={stateOptions} placeholder={`Choose ${regionLabelOf(company).toLowerCase()}`} title="State" creatable clearable testId="party-form-state" />
         </Field>
         <Field label="Billing address">
           <TextArea rows={3} value={p.address} onChange={(v) => set({ address: v })} placeholder={'Building, street, area\nCity – PIN code'} />

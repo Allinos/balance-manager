@@ -3,16 +3,19 @@ import Autocomplete from '../../../components/Autocomplete.jsx';
 import { Field, TextArea, TextInput, Toggle } from '../../../components/Form.jsx';
 import { listParties } from '../../../services/catalogService.js';
 import SearchSelect from '../../../components/SearchSelect.jsx';
-import { STATE_NAMES, isValidGstin, stateCode, stateFromGstin } from '../../../config/states.js';
+import { isValidGstin, stateFromGstin } from '../../../config/states.js';
+import { regionLabelOf, stateOptionsFor } from '../../../config/countries.js';
+import { useAppData } from '../../../hooks/useAppData.jsx';
 import { SHIP_FIELDS, hasDifferentShipTo, offersShipping, shippingOn } from '../../../config/shipping.js';
 
-const stateOptions = STATE_NAMES.map((s) => ({ value: s, label: s, hint: stateCode(s) }));
 
 /**
  * Customer / vendor details. The name field searches saved parties; picking one
  * fills everything in. Parties are optional — details can simply be typed.
  */
 export default function PartyFields({ doc, type, onChange: change, saveParty, onSaveParty, taxSystem }) {
+  const { company } = useAppData();
+  const stateOptions = stateOptionsFor(company);
   // A picked saved customer needs no "save" prompt until its details are edited.
   const [edited, setEdited] = useState(false);
   const onChange = (patch) => {
@@ -99,7 +102,7 @@ export default function PartyFields({ doc, type, onChange: change, saveParty, on
             value={doc.party_state}
             onChange={(v) => onChange({ party_state: v || '', place_of_supply: v || '' })}
             options={stateOptions}
-            placeholder="Choose state"
+            placeholder={`Choose ${regionLabelOf(company).toLowerCase()}`}
             creatable
             clearable
             recentKey="states"
@@ -125,6 +128,8 @@ export default function PartyFields({ doc, type, onChange: change, saveParty, on
  * different shipping address (consignee) is added. Off: only the billing address.
  */
 function ShippingFields({ doc, onChange, taxSystem }) {
+  const { company } = useAppData();
+  const stateOptions = stateOptionsFor(company);
   const on = shippingOn(doc);
   const different = hasDifferentShipTo(doc);
   const [open, setOpen] = useState(different);
@@ -191,7 +196,7 @@ function ShippingFields({ doc, onChange, taxSystem }) {
                 value={meta.ship_state || ''}
                 onChange={(v) => setMeta({ ship_state: v || '' })}
                 options={stateOptions}
-                placeholder="Choose state"
+                placeholder={`Choose ${regionLabelOf(company).toLowerCase()}`}
                 creatable
                 clearable
                 recentKey="states"

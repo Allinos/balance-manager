@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import Icon from '../../components/Icon.jsx';
 import SearchSelect from '../../components/SearchSelect.jsx';
 import { Field, TextInput } from '../../components/Form.jsx';
-import { CURRENCY_PRESETS, STANDARD_TAX_RATE, TAX_CHOICES, defaultTaxChoice, taxSettingsFor } from '../../config/defaults.js';
+import { CURRENCY_PRESETS, STANDARD_TAX_RATE, TAX_CHOICES, countryDefaults, taxSettingsFor } from '../../config/defaults.js';
+import { COUNTRY_BY_NAME, countryOptions, regionOptions } from '../../config/countries.js';
 import { BUSINESS_TYPES } from '../../config/documentTypes.js';
 import TemplateCards from '../../components/TemplateCards.jsx';
 import { STATE_NAMES, isValidGstin, stateCode, stateFromGstin } from '../../config/states.js';
@@ -18,7 +19,7 @@ import BrandName from '../../components/BrandName.jsx';
 import TutorialButton from '../../components/TutorialButton.jsx';
 
 const STEPS = ['Welcome', 'Company', 'Business', 'Tax', 'Template', 'Activate'];
-const stateOptions = STATE_NAMES.map((s) => ({ value: s, label: s, hint: stateCode(s) }));
+const indiaStates = STATE_NAMES.map((s) => ({ value: s, label: s, hint: stateCode(s) }));
 const currencyOptions = CURRENCY_PRESETS.map((c) => ({ value: c.code, label: `${c.code} — ${c.name}`, hint: c.symbol.trim() }));
 
 /** Six quick steps: welcome → company → business type & currency → tax name → template (with a live sample) → activate. */
@@ -30,6 +31,8 @@ export default function SetupWizard() {
   const [state, setState] = useState('');
   const [gstin, setGstin] = useState('');
   const [logo, setLogo] = useState('');
+  const [countryName, setCountryName] = useState('India');
+  const [taxNo, setTaxNo] = useState('');
   const [currency, setCurrency] = useState('INR');
   const [business, setBusiness] = useState('trading');
   const [taxPick, setTaxPick] = useState(null); // null = suggested from the currency
@@ -38,8 +41,27 @@ export default function SetupWizard() {
   const [stylePick, setStylePick] = useState(null); // null = suggested from the tax (Professional for GST, Modern otherwise)
   const [demo, setDemo] = useState(false);
   const [busy, setBusy] = useState(false);
-  const tax = taxPick || defaultTaxChoice(currency);
-  const rate = taxRate ?? STANDARD_TAX_RATE[currency] ?? '';
+  const country = COUNTRY_BY_NAME[countryName] || COUNTRY_BY_NAME.India;
+  const india = country.code === 'IN';
+  const preset = countryDefaults(country);
+  const tax = taxPick || preset.tax;
+  // The country's usual rate while its own currency is chosen; else the currency's.
+  const rate = taxRate ?? (currency === country.currency ? country.rate : STANDARD_TAX_RATE[currency]) ?? '';
+  const stateOptions = india ? indiaStates : regionOptions(country);
+
+  /** A new country pre-fills currency, tax and rate (each can still be changed in the next steps). */
+  const pickCountry = (name) => {
+    if (!name || name === countryName) return;
+    const next = COUNTRY_BY_NAME[name];
+    setCountryName(name);
+    setCurrency(countryDefaults(next).currency);
+    setTaxPick(null);
+    setTaxRate(null);
+    setTaxName(next.tax === 'OTHER' ? next.taxName : '');
+    setState('');
+    setGstin('');
+    setTaxNo('');
+  };
   const taxSettings = useMemo(() => {
     const t = taxSettingsFor(tax, { name: taxName, rate });
     return { ...t, documentStyle: stylePick || t.documentStyle };
@@ -60,11 +82,13 @@ export default function SetupWizard() {
 
   /** Save company and preferences (everything except `setupComplete`). */
   const persist = async () => {
-    const preset = CURRENCY_PRESETS.find((c) => c.code === currency) || CURRENCY_PRESETS[0];
-    await saveCompany({ name: name.trim(), state, gstin, logo, currency, country: currency === 'INR' ? 'India' : '' });
+    const cur = CURRENCY_PRESETS.find((c) => c.code === currency) || CURRENCY_PRESETS[0];
+    await saveCompany({ name: name.trim(), state, gstin: india ? gstin : '', vat_number: india ? '' : taxNo.trim(), logo, currency, country: country.code === 'XX' ? '' : country.name });
     await saveSettings({
       baseCurrency: currency,
-      currencies: [{ ...preset, rate: '1' }],
+      currencies: [{ ...cur, rate: '1' }],
+      dateFormat: country.dateFormat,
+      fiscalYearStartMonth: country.fy,
       businessType: business,
       visibleDocTypes: BUSINESS_TYPES.find((b) => b.id === business)?.types,
       ...taxSettings,
@@ -80,7 +104,7 @@ export default function SetupWizard() {
       toast.error('Please enter your company name.');
       return;
     }
-    if (step === 1 && gstin && !isValidGstin(gstin)) {
+    if (step === 1 && india && gstin && !isValidGstin(gstin)) {
       toast.error('The GSTIN should be 15 characters, e.g. 27AAPFU0939F1ZV. Leave it empty if you are not registered.');
       return;
     }
@@ -134,7 +158,7 @@ export default function SetupWizard() {
             </h1>
             <p className="setup-tagline">{APP_CONFIG.tagline}</p>
             <p className="muted">
-              Create GST invoices, quotations, orders, challans and receipts in minutes — and keep all your business documents in one
+              Create GST or VAT invoices, quotations, orders, challans and receipts in minutes — and keep all your business documents in one
               place. Everything works offline and stays on this computer.
             </p>
             <p className="muted small">Setup takes less than a minute.</p>
@@ -149,11 +173,20 @@ export default function SetupWizard() {
               <Field label="Company name" required className="span-2">
                 <TextInput value={name} onChange={setName} autoFocus placeholder="e.g. Sharma Furniture Works" data-testid="setup-company" />
               </Field>
-              <Field label="GSTIN (optional)">
-                <TextInput value={gstin} onChange={onGstin} maxLength={15} placeholder="27AAPFU0939F1ZV" data-testid="setup-gstin" />
+              <Field label="Country" hint="Sets the currency, tax and date format — all can be changed" className="span-2">
+                <SearchSelect value={countryName} onChange={pickCountry} options={countryOptions()} testId="setup-country" />
               </Field>
-              <Field label="State" hint="Decides CGST+SGST or IGST">
-                <SearchSelect value={state} onChange={(v) => setState(v || '')} options={stateOptions} placeholder="Choose state" creatable clearable testId="setup-state" />
+              {india ? (
+                <Field label="GSTIN (optional)">
+                  <TextInput value={gstin} onChange={onGstin} maxLength={15} placeholder="27AAPFU0939F1ZV" data-testid="setup-gstin" />
+                </Field>
+              ) : (
+                <Field label={`${country.taxId} (optional)`}>
+                  <TextInput value={taxNo} onChange={setTaxNo} maxLength={40} placeholder="Printed on your invoices" data-testid="setup-taxno" />
+                </Field>
+              )}
+              <Field label={country.region} hint={india ? 'Decides CGST+SGST or IGST' : 'Optional'}>
+                <SearchSelect value={state} onChange={(v) => setState(v || '')} options={stateOptions} placeholder={`Choose or type ${country.region.toLowerCase()}`} creatable clearable testId="setup-state" />
               </Field>
             </div>
             <ImagePicker label="Logo (optional)" value={logo} onChange={setLogo} hint="PNG or JPG, up to 2 MB" />

@@ -1,7 +1,8 @@
 /** First start after activation: company → business type & currency → tax name → template (+ live sample). Same choices as the desktop setup. */
 
 import { useMemo, useState } from 'react';
-import { CURRENCY_PRESETS, STANDARD_TAX_RATE, TAX_CHOICES, defaultTaxChoice, taxSettingsFor } from '@desktop/config/defaults.js';
+import { CURRENCY_PRESETS, STANDARD_TAX_RATE, TAX_CHOICES, countryDefaults, taxSettingsFor } from '@desktop/config/defaults.js';
+import { COUNTRY_BY_NAME, countryOptions, regionOptions } from '@desktop/config/countries.js';
 import { BUSINESS_TYPES } from '@desktop/config/documentTypes.js';
 import TemplateCards from '@desktop/components/TemplateCards.jsx';
 import { STATE_NAMES, isValidGstin, stateCode, stateFromGstin } from '@desktop/config/states.js';
@@ -12,7 +13,7 @@ import { Field, Input, Picker, useUi } from '../components/ui.jsx';
 import { ImagePicker, SamplePreview } from '../components/docs.jsx';
 import { useApp } from '../data.jsx';
 
-const stateOptions = STATE_NAMES.map((s) => ({ value: s, label: s, hint: stateCode(s) }));
+const indiaStates = STATE_NAMES.map((s) => ({ value: s, label: s, hint: stateCode(s) }));
 const currencyOptions = CURRENCY_PRESETS.map((c) => ({ value: c.code, label: `${c.code} — ${c.name}`, hint: c.symbol.trim() }));
 const STEPS = ['Company', 'Business', 'Tax', 'Template'];
 
@@ -24,6 +25,8 @@ export default function Setup() {
   const [gstin, setGstin] = useState('');
   const [state, setState] = useState('');
   const [logo, setLogo] = useState('');
+  const [countryName, setCountryName] = useState('India');
+  const [taxNo, setTaxNo] = useState('');
   const [business, setBusiness] = useState('trading');
   const [currency, setCurrency] = useState('INR');
   const [taxPick, setTaxPick] = useState(null); // null = suggested from the currency
@@ -31,8 +34,25 @@ export default function Setup() {
   const [taxRate, setTaxRate] = useState(null); // null = the currency's usual rate
   const [stylePick, setStylePick] = useState(null); // null = suggested from the tax (Professional for GST, Modern otherwise)
   const [busy, setBusy] = useState(false);
-  const tax = taxPick || defaultTaxChoice(currency);
-  const rate = taxRate ?? STANDARD_TAX_RATE[currency] ?? '';
+  const country = COUNTRY_BY_NAME[countryName] || COUNTRY_BY_NAME.India;
+  const india = country.code === 'IN';
+  const tax = taxPick || country.tax;
+  // The country's usual rate while its own currency is chosen; else the currency's.
+  const rate = taxRate ?? (currency === country.currency ? country.rate : STANDARD_TAX_RATE[currency]) ?? '';
+  const stateOptions = india ? indiaStates : regionOptions(country);
+  /** A new country pre-fills currency, tax and rate (each can still be changed in the next steps). */
+  const pickCountry = (v) => {
+    if (!v || v === countryName) return;
+    const next = COUNTRY_BY_NAME[v];
+    setCountryName(v);
+    setCurrency(countryDefaults(next).currency);
+    setTaxPick(null);
+    setTaxRate(null);
+    setTaxName(next.tax === 'OTHER' ? next.taxName : '');
+    setState('');
+    setGstin('');
+    setTaxNo('');
+  };
   const taxSettings = useMemo(() => {
     const t = taxSettingsFor(tax, { name: taxName, rate });
     return { ...t, documentStyle: stylePick || t.documentStyle };
@@ -43,7 +63,7 @@ export default function Setup() {
 
   const next = () => {
     if (step === 0 && !name.trim()) return toast('Please enter your company name.', 'bad');
-    if (step === 0 && gstin && !isValidGstin(gstin)) return toast('The GSTIN should be 15 characters, e.g. 27AAPFU0939F1ZV. Leave it empty if you are not registered.', 'bad');
+    if (step === 0 && india && gstin && !isValidGstin(gstin)) return toast('The GSTIN should be 15 characters, e.g. 27AAPFU0939F1ZV. Leave it empty if you are not registered.', 'bad');
     if (step === 2 && tax === 'OTHER' && !taxName.trim()) return toast('Please type the tax name printed on your documents, e.g. TVA.', 'bad');
     return setStep((s) => s + 1);
   };
@@ -53,10 +73,12 @@ export default function Setup() {
     setBusy(true);
     try {
       const preset = CURRENCY_PRESETS.find((c) => c.code === currency) || CURRENCY_PRESETS[0];
-      await saveCompany({ name: name.trim(), state, gstin, logo, currency, country: currency === 'INR' ? 'India' : '' });
+      await saveCompany({ name: name.trim(), state, gstin: india ? gstin : '', vat_number: india ? '' : taxNo.trim(), logo, currency, country: country.code === 'XX' ? '' : country.name });
       await saveSettings({
         baseCurrency: currency,
         currencies: [{ ...preset, rate: '1' }],
+        dateFormat: country.dateFormat,
+        fiscalYearStartMonth: country.fy,
         businessType: business,
         visibleDocTypes: BUSINESS_TYPES.find((b) => b.id === business)?.types,
         ...taxSettings,
@@ -86,6 +108,10 @@ export default function Setup() {
           <Field label="Company name" required>
             <Input value={name} onChange={setName} placeholder="e.g. Sharma Furniture Works" data-testid="company-name" />
           </Field>
+          <Field label="Country" hint="Sets the currency, tax and date format — all can be changed">
+            <Picker value={countryName} onChange={pickCountry} options={countryOptions()} title="Country" testId="setup-country" />
+          </Field>
+          {india ? (
           <Field label="GSTIN (optional)" hint="Leave empty if you are not GST registered">
             <Input
               value={gstin}
@@ -100,8 +126,13 @@ export default function Setup() {
               data-testid="company-gstin"
             />
           </Field>
-          <Field label="State" hint="Decides CGST + SGST or IGST">
-            <Picker value={state} onChange={(v) => setState(v || '')} options={stateOptions} placeholder="Choose state" title="State" creatable clearable testId="company-state" />
+          ) : (
+            <Field label={`${country.taxId} (optional)`}>
+              <Input value={taxNo} onChange={setTaxNo} maxLength={40} placeholder="Printed on your invoices" data-testid="company-taxno" />
+            </Field>
+          )}
+          <Field label={country.region} hint={india ? 'Decides CGST + SGST or IGST' : 'Optional'}>
+            <Picker value={state} onChange={(v) => setState(v || '')} options={stateOptions} placeholder={`Choose ${country.region.toLowerCase()}`} title={country.region} creatable clearable testId="company-state" />
           </Field>
           <ImagePicker label="Logo (optional)" value={logo} onChange={setLogo} testId="setup-logo" />
         </div>

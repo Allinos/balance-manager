@@ -4,8 +4,8 @@ import Modal from '../../components/Modal.jsx';
 import { EmptyState, PageHeader, Spinner } from '../../components/Common.jsx';
 import SearchSelect from '../../components/SearchSelect.jsx';
 import { Field, Segmented, TextArea, TextInput, Toggle } from '../../components/Form.jsx';
-import { STATE_NAMES, isValidGstin, stateCode, stateFromGstin } from '../../config/states.js';
-import { LEDGER_FEATURE, PARTY_FEATURE, PARTY_KIND_OPTIONS, enabledModules, partyFeatureOn, partyFeatureValue } from '../../config/partyModules.js';
+import { isValidGstin, stateFromGstin } from '../../config/states.js';
+import { LEDGER_FEATURE, ORDER_DOCS_FEATURE, PARTY_FEATURE, PARTY_KIND_OPTIONS, enabledModules, orderDocsOn, partyFeatureOn, partyFeatureValue } from '../../config/partyModules.js';
 import { ledgerOn } from '../../services/billPayment.js';
 import { archiveParty, deleteParty, queryParties, saveParty } from '../../services/catalogService.js';
 import { balanceLabel, ledgerSummary } from '../../services/ledgerService.js';
@@ -13,11 +13,11 @@ import { abs } from '../../utils/decimal.js';
 import { useMoney } from '../../hooks/useMoney.js';
 import { formatDate } from '../../utils/dates.js';
 import { useAppData } from '../../hooks/useAppData.jsx';
+import { regionLabelOf, stateOptionsFor } from '../../config/countries.js';
 import { useConfirm, useToast } from '../../hooks/useUi.jsx';
 import { useDebounced } from '../../hooks/useShortcuts.js';
 import { Link, useRouter } from '../../router/router.jsx';
 
-const stateOptions = STATE_NAMES.map((s) => ({ value: s, label: s, hint: stateCode(s) }));
 
 const emptyParty = (kind) => ({
   name: '',
@@ -35,6 +35,8 @@ const emptyParty = (kind) => ({
 
 /** Add / edit one customer or vendor. */
 export function PartyForm({ initial, taxSystem, onClose, onSaved }) {
+  const { company } = useAppData();
+  const stateOptions = stateOptionsFor(company);
   const toast = useToast();
   const [p, setP] = useState(initial);
   const [saving, setSaving] = useState(false);
@@ -96,7 +98,7 @@ export function PartyForm({ initial, taxSystem, onClose, onSaved }) {
             </Field>
           )}
           <Field label="State">
-            <SearchSelect value={p.state} onChange={(v) => set({ state: v || '' })} options={stateOptions} placeholder="Choose state" creatable clearable recentKey="states" testId="party-form-state" />
+            <SearchSelect value={p.state} onChange={(v) => set({ state: v || '' })} options={stateOptions} placeholder={`Choose ${regionLabelOf(company).toLowerCase()}`} creatable clearable recentKey="states" testId="party-form-state" />
           </Field>
           <Field label="Billing address">
             <TextArea rows={3} value={p.address} onChange={(v) => set({ address: v })} placeholder={'Building, street, area\nCity – PIN code'} />
@@ -129,12 +131,16 @@ export function PartyModuleSwitches() {
   const [shown, setShown] = useState({});
   const partiesOn = shown.parties ?? partyFeatureOn(settings);
   const ledgerIsOn = shown.ledger ?? ledgerOn(settings);
+  const orderDocsIsOn = shown.orderdocs ?? orderDocsOn(settings);
   const toggle = async (id, next) => {
     setShown((s) => ({ ...s, [id]: next }));
     try {
       if (id === 'parties') {
         await updateSettings(partyFeatureValue(next));
         toast.success(`Customers & Vendors ${next ? 'switched on — find them in the sidebar' : 'switched off. Your saved records are kept.'}`);
+      } else if (id === 'orderdocs') {
+        await updateSettings({ [ORDER_DOCS_FEATURE.setting]: next });
+        toast.success(next ? 'Advanced Order Documents switched on — open Order Documents in the sidebar' : 'Order Documents switched off. Documents you made are kept.');
       } else {
         await updateSettings({ [LEDGER_FEATURE.setting]: next });
         toast.success(next ? 'Payment & Ledger switched on' : 'Payment & Ledger switched off. Payments already recorded are kept.');
@@ -147,6 +153,7 @@ export function PartyModuleSwitches() {
   const cards = [
     { feature: PARTY_FEATURE, on: partiesOn, link: partiesOn && { to: '/parties/all', label: 'Open Customers & Vendors →', testId: 'open-parties' } },
     { feature: LEDGER_FEATURE, on: ledgerIsOn },
+    { feature: ORDER_DOCS_FEATURE, on: orderDocsIsOn, link: orderDocsIsOn && { to: '/orderdocs', label: 'Open Order Documents →', testId: 'open-orderdocs' } },
   ];
   return (
     <div className="module-cards">
@@ -195,11 +202,12 @@ export function PartyModulesPage() {
   const on = enabledModules(settings);
   return (
     <div className="page narrow">
-      <PageHeader title="Features" subtitle="Switch on the features you need. They appear in the sidebar under Products & Services." />
+      <PageHeader title="Add more features" subtitle="Switch on the features you need. They appear in the sidebar under Products & Services." />
       <div className="card card-pad">
         <PartyModuleSwitches />
       </div>
       {on.length === 0 && <p className="muted small center">Customers & Vendors is off. Documents still remember the customers and vendors you type in.</p>}
+      {!orderDocsOn(settings) && <p className="muted small center">Need HR letters, forwarding letters or agreements? Switch on <strong>Advanced Order Documents</strong>.</p>}
     </div>
   );
 }

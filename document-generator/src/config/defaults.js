@@ -21,6 +21,18 @@ export const CURRENCY_PRESETS = [
   { code: 'BDT', symbol: '৳', name: 'Bangladeshi Taka', decimals: 2 },
   { code: 'KWD', symbol: 'KD ', name: 'Kuwaiti Dinar', decimals: 3 },
   { code: 'JPY', symbol: '¥', name: 'Japanese Yen', decimals: 0 },
+  { code: 'OMR', symbol: 'OMR ', name: 'Omani Rial', decimals: 3 },
+  { code: 'BHD', symbol: 'BD ', name: 'Bahraini Dinar', decimals: 3 },
+  { code: 'QAR', symbol: 'QR ', name: 'Qatari Riyal', decimals: 2 },
+  { code: 'NZD', symbol: 'NZ$', name: 'New Zealand Dollar', decimals: 2 },
+  { code: 'MYR', symbol: 'RM ', name: 'Malaysian Ringgit', decimals: 2 },
+  { code: 'LKR', symbol: 'Rs ', name: 'Sri Lankan Rupee', decimals: 2 },
+  { code: 'PKR', symbol: 'Rs ', name: 'Pakistani Rupee', decimals: 2 },
+  { code: 'ZAR', symbol: 'R ', name: 'South African Rand', decimals: 2 },
+  { code: 'KES', symbol: 'KSh ', name: 'Kenyan Shilling', decimals: 2 },
+  { code: 'NGN', symbol: '₦', name: 'Nigerian Naira', decimals: 2 },
+  { code: 'PHP', symbol: '₱', name: 'Philippine Peso', decimals: 2 },
+  { code: 'IDR', symbol: 'Rp ', name: 'Indonesian Rupiah', decimals: 0 },
 ];
 
 /**
@@ -36,7 +48,7 @@ export const TAX_CHOICES = [
 ];
 
 /** Common standard rate (%) for the currency, suggested in setup for VAT-style taxes. */
-export const STANDARD_TAX_RATE = { AED: '5', SAR: '15', GBP: '20', EUR: '20', SGD: '9', AUD: '10', CAD: '5', NPR: '13', BDT: '15', JPY: '10' };
+export const STANDARD_TAX_RATE = { AED: '5', SAR: '15', GBP: '20', EUR: '20', SGD: '9', AUD: '10', CAD: '5', NPR: '13', BDT: '15', JPY: '10', OMR: '5', BHD: '10', NZD: '15', MYR: '10', LKR: '18', PKR: '18', ZAR: '15', KES: '16', NGN: '7.5', PHP: '12', IDR: '12' };
 
 /** The tax choice that suits a currency when nothing has been picked yet. */
 export const defaultTaxChoice = (currency) => (currency === 'INR' ? 'GST' : 'VAT');
@@ -95,6 +107,7 @@ export const DEFAULT_SETTINGS = {
   customersModule: false, // Customers screen (config/partyModules.js); off until switched on
   vendorsModule: false, // Vendors screen
   ledgerModule: false, // Payment & Ledger (services/billPayment.js): payments on bills, balances and the ledger
+  orderDocsModule: false, // Advanced Order Documents (features/orderdocs): letters, certificates, notices and agreements
   units: DEFAULT_UNITS,
   qrContent: 'UPI', // 'UPI' | 'DOCUMENT' | 'CONTACT' | 'CUSTOM'
   qrCustomText: '',
@@ -181,3 +194,18 @@ export const docSettingFieldsFor = (type) =>
 /** Whether a document type shows monetary amounts (e.g. challans do not). */
 export const pricesVisible = (typeId, settings, docSettings) =>
   resolveDocSettings(typeId, settings, docSettings).showPrices !== false;
+
+/**
+ * Everything the first-start setup pre-fills for a country (config/countries.js): currency, tax, date format and
+ * financial year. `taxSettingsFor` decides the tax columns; the user can still pick another tax in setup.
+ */
+export function countryDefaults(country) {
+  const preset = CURRENCY_PRESETS.find((c) => c.code === country.currency) || CURRENCY_PRESETS.find((c) => c.code === 'USD');
+  return {
+    currency: preset.code,
+    tax: country.tax,
+    taxName: country.tax === 'OTHER' ? country.taxName : '',
+    rate: country.rate,
+    settings: { baseCurrency: preset.code, currencies: [{ ...preset, rate: '1' }], dateFormat: country.dateFormat, fiscalYearStartMonth: country.fy },
+  };
+}
