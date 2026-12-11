@@ -168,6 +168,13 @@ try {
   check(compare.includes('DocGen Desktop') && compare.includes('DocGen Mobile'), 'comparison table includes DocGen Desktop and DocGen Mobile');
   check(compare.includes('10 templates') && compare.includes("I'll get"), 'comparison: 10 templates and payments with I\'ll get / I\'ll give (version 2.5.1)');
   check(/10 professional templates[\s\S]*Payments & dues[\s\S]*Customers & vendors/.test(await page.locator('#features').textContent()), 'features: 10 templates, payments & dues, customers & vendors');
+  check((await page.getByTestId('stat-strip').textContent()).includes('document types') && (await page.getByTestId('hero-free-download').getAttribute('href')) === '/free-download',
+    'homepage: numbers band and a "Free trial download" link in the hero');
+  await page.getByTestId('biz-tab-wholesale').click();
+  check((await page.getByTestId('biz-panel').textContent()).includes('Delivery Challan') && (await page.getByTestId('biz-tab-wholesale').getAttribute('aria-selected')) === 'true',
+    'homepage: business-type tabs switch the panel (wholesale shows delivery challans)');
+  check(await page.getByTestId('how-it-works').isVisible(), 'homepage: three steps to the first invoice');
+  check((await page.getByTestId('home-partners').getAttribute('href')) === '/partners', 'homepage: partner band links to the Partner Programme');
   check((await page.locator('.app-frame img').count()) >= 1, 'product screenshot shown');
   check((await page.getByTestId('faq').locator('details').count()) >= 4, 'FAQ shown');
   const problems = (await page.getByTestId('problems').textContent()).replace(/\s+/g, ' ');
@@ -540,6 +547,18 @@ try {
   await pp.getByTestId('partners-page').waitFor();
   check((await pp.locator('h1').first().textContent()).includes('Earn on every sale') && (await pp.getByTestId('partner-apply-link').isVisible()), 'Partnership page on a phone: what it is and "Apply to become a partner"');
   await pp.screenshot({ path: path.join(shots, '04p-partners-page.png') });
+  check((await pp.getByTestId('partner-benefits').textContent()).includes('Monthly payouts') && (await pp.getByTestId('partner-earnings').isVisible()), 'Partnership page: benefits and an earnings example');
+  const earnBefore = await pp.getByTestId('earn-month').textContent();
+  await pp.getByTestId('earn-slider').fill('20');
+  check((await pp.getByTestId('earn-count').textContent()) === '20' && (await pp.getByTestId('earn-month').textContent()) !== earnBefore, 'earnings example follows the slider');
+  await pp.getByTestId('pq-name').fill('Quick Start');
+  await pp.getByTestId('pq-phone').fill('9876500000');
+  await pp.getByTestId('pq-city').fill('Pune');
+  await pp.getByTestId('pq-next').click();
+  await pp.getByTestId('partner-apply').waitFor();
+  check((await pp.getByTestId('pa-name').inputValue()) === 'Quick Start' && (await pp.getByTestId('pa-city').inputValue()) === 'Pune', 'quick-start card carries name, mobile and city to the application');
+  await pp.goto(`${base}/partners`);
+  await pp.getByTestId('partners-page').waitFor();
   await pp.goto(`${base}/partner-terms`);
   const termsText = await pp.getByTestId('partner-terms').textContent();
   check(['Eligibility', 'Referral rules', 'Commission calculation', 'Payment schedule', 'Refunds and payment reversals', 'Fraud prevention', 'Suspension and termination'].every((t) => termsText.includes(t)) && termsText.includes('Version 2026-10'),

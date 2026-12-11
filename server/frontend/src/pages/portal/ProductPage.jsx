@@ -1,6 +1,6 @@
 /**
  * Public product page: what DocGen is, what it looks like, price cards per license duration, DocGen Mobile,
- * comparison and a short FAQ. Also the intro video, saved customers / products and the 18 document types (Showcase.jsx). Headline, screenshots and videos come from Admin → Website; prices from Admin → Products.
+ * comparison and a short FAQ. Also the numbers band, business-type tabs, three steps and the partner band (HomeSections.jsx), and the intro video, saved customers / products and the 18 document types (Showcase.jsx). Headline, screenshots and videos come from Admin → Website; prices from Admin → Products.
  */
 
 import { useState } from 'react';
@@ -12,6 +12,7 @@ import { SiteFooter, SiteHeader } from '../../App.jsx';
 import { ProblemSection } from './Pitch.jsx';
 import { DocTypes, IntroVideo, SavedOnce } from './Showcase.jsx';
 import { AndroidAppSection } from './AndroidApp.jsx';
+import { BusinessTypes, HowItWorks, PartnerBand, StatStrip } from './HomeSections.jsx';
 import ARTICLE_INDEX from 'virtual:article-index';
 
 const FEATURES = [
@@ -418,36 +419,58 @@ export default function ProductPage() {
     <div className="site">
       <SiteHeader nav />
       <main>
-        <section className="lp-section hero">
-          <div>
-            <span className="lp-eyebrow">Simple document software for small businesses</span>
-            <h1 data-testid="headline">{site.headline}</h1>
-            <p className="lp-lead">{site.subheadline}</p>
-            <div className="hero-cta">
-              <a className="btn btn-primary btn-lg" href="#pricing" data-testid="hero-buy">
-                {from !== null ? `Buy now — from ${money(from, product.currency)}` : 'See pricing'}
-              </a>
-              <a className="btn btn-lg" href="#android-app" data-testid="hero-android">
-                <Icon name="phone" size={18} /> Free Android app
-              </a>
+        <div className="hero-wrap">
+          <section className="lp-section hero">
+            <div>
+              <span className="lp-eyebrow">Billing &amp; business documents for small businesses</span>
+              <h1 data-testid="headline">{site.headline}</h1>
+              <p className="lp-lead">{site.subheadline}</p>
+              <ul className="hero-points" data-testid="hero-points">
+                <li>
+                  <Icon name="check" size={16} /> GST, VAT or no-tax invoices, quotations, challans and receipts
+                </li>
+                <li>
+                  <Icon name="check" size={16} /> Who owes you, at a glance — with WhatsApp reminders
+                </li>
+                <li>
+                  <Icon name="check" size={16} /> Works offline on your computer and phone
+                </li>
+              </ul>
+              <div className="hero-cta">
+                <a className="btn btn-primary btn-lg" href="#pricing" data-testid="hero-buy">
+                  {from !== null ? `Buy now — from ${money(from, product.currency)}` : 'See pricing'}
+                </a>
+                <a className="btn btn-lg" href="#android-app" data-testid="hero-android">
+                  <Icon name="phone" size={18} /> Free Android app
+                </a>
+                <Link className="hero-link" to="/free-download" data-testid="hero-free-download">
+                  <Icon name="download" size={16} /> Free trial download
+                </Link>
+              </div>
+              <div className="trust-row">
+                <span>
+                  <Icon name="shield" size={16} /> Secure payment
+                </span>
+                <span>
+                  <Icon name="monitor" size={16} /> Windows · Mac · Android · iPhone
+                </span>
+                <span>
+                  <Icon name="mail" size={16} /> License by email instantly
+                </span>
+              </div>
             </div>
-            <div className="trust-row">
-              <span>
-                <Icon name="shield" size={16} /> Secure payment
-              </span>
-              <span>
-                <Icon name="monitor" size={16} /> Windows · Mac · Android · iPhone
-              </span>
-              <span>
-                <Icon name="mail" size={16} /> License by email instantly
-              </span>
+            <div className="hero-visual">
+              {shots[0] && <AppFrame src={shots[0].url} alt={shots[0].caption || 'DocGen'} eager />}
+              {data.mobileAvailable && <img className="hero-phone" src="/screenshots/mobile-dashboard.png" alt="DocGen Mobile dashboard on a phone" width="780" height="1688" />}
             </div>
-          </div>
-          <div className="hero-visual">
-            {shots[0] && <AppFrame src={shots[0].url} alt={shots[0].caption || 'DocGen'} eager />}
-            {data.mobileAvailable && <img className="hero-phone" src="/screenshots/mobile-dashboard.png" alt="DocGen Mobile dashboard on a phone" width="780" height="1688" />}
-          </div>
-        </section>
+          </section>
+        </div>
+
+        <StatStrip />
+
+        <BusinessTypes />
+
+        <HowItWorks />
 
         <div className="lp-band">
           <IntroVideo url={site.introVideo} sub="A short look at DocGen: invoices, quotations and more from saved customers and products." />
@@ -560,6 +583,8 @@ export default function ProductPage() {
         )}
 
         <Faq />
+
+        <PartnerBand />
 
         <Insights />
 
