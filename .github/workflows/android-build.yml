@@ -2,7 +2,7 @@
 # Google Play Store. No Android Studio is needed on your own computer.
 #
 # Uses NO third-party or marketplace actions (only shell commands and the GitHub CLI), because this
-# organization only allows actions owned by Allinos. The Ubuntu runners already have Java 17, the Android SDK,
+# organization only allows actions owned by Allinos. The Ubuntu runners already have JDK 17 (selected below), the Android SDK,
 # Node.js and the GitHub CLI; Flutter is downloaded from Google by a shell step.
 #
 # Where to get the app:
@@ -67,8 +67,14 @@ jobs:
           tar xf /tmp/flutter.tar.xz -C "$HOME"
           echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
           "$HOME/flutter/bin/flutter" config --no-analytics
+          # Gradle 8.14 cannot run on the runner's default Java (now 25): use the preinstalled JDK 17 (or 21).
+          JDK="${JAVA_HOME_17_X64:-${JAVA_HOME_21_X64:-}}"
+          if [ -z "$JDK" ] || [ ! -x "$JDK/bin/java" ]; then echo "::error::No JDK 17 or 21 found on the runner."; exit 1; fi
+          echo "JAVA_HOME=$JDK" >> "$GITHUB_ENV"
+          echo "$JDK/bin" >> "$GITHUB_PATH"
+          "$HOME/flutter/bin/flutter" config --jdk-dir="$JDK"
           "$HOME/flutter/bin/flutter" --version
-          java -version
+          "$JDK/bin/java" -version
           echo "Android SDK: $ANDROID_HOME"
 
       - name: Build the mobile web app into the Flutter assets
