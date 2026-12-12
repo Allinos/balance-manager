@@ -1,5 +1,5 @@
 /**
- * Order Documents library (Settings → Features → Advanced Order Documents): ready-made letters, certificates,
+ * Other Documents library (Settings → Features → Other Documents): ready-made letters, certificates,
  * notices and agreements on the company letterhead. Template format: SCHEMA.md in this folder.
  */
 import hr from './hr.js';

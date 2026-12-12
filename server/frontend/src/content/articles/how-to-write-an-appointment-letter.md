@@ -118,7 +118,7 @@ Skip broad non-compete clauses that try to stop someone working in your industry
 - **Number your HR letters** with a reference series, the same way you number invoices.
 - **Revise when terms change.** A promotion or salary revision should get its own letter.
 
-Appointment letters are one part of a full set; see [HR documents every small business needs](/articles/hr-documents-every-small-business-needs). When employment ends, you will need an [experience certificate](/articles/how-to-write-an-experience-certificate) and a relieving letter. DocGen's desktop app includes appointment and other HR letter formats in its Order Documents library ([see DocGen](/)).
+Appointment letters are one part of a full set; see [HR documents every small business needs](/articles/hr-documents-every-small-business-needs). When employment ends, you will need an [experience certificate](/articles/how-to-write-an-experience-certificate) and a relieving letter. DocGen's desktop app includes appointment and other HR letter formats in its Other Documents library ([see DocGen](/)).
 
 ## Frequently asked questions
 

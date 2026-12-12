@@ -80,7 +80,7 @@ async function referredFor(knex, partner, limit = 200) {
   const clients = await knex('clients').where({ partner_id: partner.id }).orderBy('partner_at', 'desc').orderBy('id', 'desc').limit(limit).select('id', 'name', 'created_at', 'partner_at');
   const ids = clients.map((c) => c.id);
   const paid = ids.length
-    ? await knex('payments').whereIn('client_id', ids).where({ partner_id: partner.id, status: 'paid' }).select('client_id').sum({ total: 'amount_paise' }).count({ n: 'id' }).groupBy('client_id')
+    ? await knex('payments').whereIn('client_id', ids).where({ partner_id: partner.id, status: 'paid' }).select('client_id').sum({ total: 'inr_paise' }).count({ n: 'id' }).groupBy('client_id')
     : [];
   const by = Object.fromEntries(paid.map((p) => [p.client_id, p]));
   return clients.map((c) => ({
@@ -253,7 +253,7 @@ export function partnerAdminRoutes(knex) {
     const [signups, sales, comm] = ids.length
       ? await Promise.all([
           knex('clients').whereIn('partner_id', ids).select('partner_id').count({ n: 'id' }).groupBy('partner_id'),
-          knex('payments').whereIn('partner_id', ids).where({ status: 'paid' }).select('partner_id').count({ n: 'id' }).sum({ total: 'amount_paise' }).groupBy('partner_id'),
+          knex('payments').whereIn('partner_id', ids).where({ status: 'paid' }).select('partner_id').count({ n: 'id' }).sum({ total: 'inr_paise' }).groupBy('partner_id'),
           knex('partner_commissions').whereIn('partner_id', ids).select('partner_id', 'status').sum({ total: 'amount_paise' }).groupBy('partner_id', 'status'),
         ])
       : [[], [], []];

@@ -95,7 +95,7 @@ Microsoft Word and [Google Docs](https://docs.google.com/) both have receipt tem
 
 [DocGen](/) creates payment receipts and payment vouchers on the desktop (Windows, macOS, Linux) and on Android. When you record "Payment received" in a customer's ledger, DocGen saves it as a receipt and clears the oldest unpaid bills first. The Android app adds a Retail Bill without GST and prints receipts on Bluetooth thermal printers (58 mm and 80 mm). It has a free plan covering 20 documents, 20 payments and 20 customers and vendors, with small ads.
 
-**Pros:** receipts linked to invoices and a running ledger; works offline; WhatsApp and SMS sharing on Android. **Cons:** not a full point-of-sale system (no barcode-scanning till or card terminal); the free plan is for light use; desktop is a 30-day trial, then paid.
+**Pros:** receipts linked to invoices and a running ledger; works offline; WhatsApp and SMS sharing on Android. **Cons:** not a full point-of-sale system (no barcode-scanning till or card terminal); the free plan is for light use; desktop is a 15-day trial, then paid.
 
 [Get DocGen](/free-download).
 

@@ -35,8 +35,8 @@ all business data stays in one local file. A product of [reynrel.in](https://rey
   amount (Settings → Company → bank details and UPI ID). Each quotation has its own **Show bank
   details** switch (off by default).
 - **Saved customers**: typing a name offers saved customers/vendors; one click fills the details.
-- **Order Documents (Advanced Order Documents, optional)**: off by default; **+ Add More** (or Settings → Features)
-  switches it on and adds **Order Documents** to the sidebar. A library of 97 ready-made business documents in seven
+- **Other Documents (Other Documents, optional)**: off by default; **+ Add More** (or Settings → Features)
+  switches it on and adds **Other Documents** to the sidebar. A library of 97 ready-made business documents in seven
   categories — Employment & HR (offer, appointment, experience, relieving, salary certificate, increment, warning,
   termination, internship …), Orders & Sales (order confirmation, PO / quotation cover letters, dispatch, goods return,
   dealer appointment …), Payments & Accounts (reminders, balance confirmation, no dues, refund …), Business Letters

@@ -42,11 +42,11 @@ export const LEDGER_FEATURE = {
   icon: 'wallet',
   description: "Take payments on bills (paid in full, partial or credit), record payments from each customer and vendor, and see I'll get / I'll give balances with a running ledger.",
 };
-/** Advanced Order Documents (Settings → Features, + Add More): the Order Documents library of letters, certificates and agreements. */
+/** Other Documents (Settings → Features, + Add More): the Other Documents library of letters, certificates and agreements. */
 export const ORDER_DOCS_FEATURE = {
   id: 'orderdocs',
   setting: 'orderDocsModule',
-  label: 'Advanced Order Documents',
+  label: 'Other Documents',
   icon: 'file-check',
   description: 'A library of ready-made business documents on your letterhead: offer, appointment and experience letters, order confirmations, forwarding letters, payment reminders, NOCs, agreements and more.',
 };

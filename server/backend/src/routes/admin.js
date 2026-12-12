@@ -13,9 +13,10 @@ import { limits, requireAdmin } from '../lib/auth.js';
 import { burnPasswordCheck, hashPassword, normaliseCode, signSession, verifyPassword } from '../lib/security.js';
 import { audit, getAppConfig, getSiteConfig, saveAppConfig, saveSiteConfig } from '../services/common.js';
 import { createLicense, effectiveStatus, extendLicense, getLicenseWithPlan, publicLicense } from '../services/licenses.js';
-import { pricesByPlan, saveProductPrices } from '../services/products.js';
+import { durationLabel, pricesByPlan, saveProductPrices } from '../services/products.js';
 import { SUPPORT_STATUSES, SUPPORT_TOPICS, addMessage, publicRequest, requestMessages, setStatus } from '../services/support.js';
 import { reverseCommission } from '../services/partners.js';
+import { COUNTRY_NAMES, PRICE_CURRENCIES, PRICE_CURRENCIES_3, minorUnits } from '../services/pricing.js';
 import { businessSchema, clearSiteCache, markPaid, publicClient, publicPayment, publicPlan } from './portal.js';
 import { DOWNLOAD_LABELS, PLATFORMS, getDownloadSettings, isPlatform, listInstallers, removeInstaller, saveDownloadSettings, storeInstaller } from '../services/downloads.js';
 
@@ -263,7 +264,7 @@ export function adminRoutes(knex) {
     const in30 = new Date(Date.now() + 30 * 86400000).toISOString();
     const since = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
     const stats = await knex('usage_stats').where('day', '>=', since).select('metric').sum({ total: 'count' }).groupBy('metric');
-    const sum = async (build) => Number((await build(knex('payments').where({ status: 'paid' })).sum({ total: 'amount_paise' }))[0].total || 0) / 100;
+    const sum = async (build) => Number((await build(knex('payments').where({ status: 'paid' })).sum({ total: 'inr_paise' }))[0].total || 0) / 100;
     const recent = await knex('payments')
       .leftJoin('clients', 'clients.id', 'payments.client_id')
       .where('payments.status', 'paid')
@@ -313,7 +314,7 @@ export function adminRoutes(knex) {
       .where('payments.status', 'paid')
       .select('clients.ref_source', 'clients.ref_campaign')
       .countDistinct({ customers: 'payments.client_id' })
-      .sum({ revenue: 'payments.amount_paise' })
+      .sum({ revenue: 'payments.inr_paise' })
       .groupBy('clients.ref_source', 'clients.ref_campaign');
     const key = (r) => `${r.ref_source}\u0000${r.ref_campaign}`;
     const rows = new Map();
@@ -340,7 +341,7 @@ export function adminRoutes(knex) {
     const ids = result.rows.map((c) => c.id);
     const licenses = ids.length ? await knex('licenses').whereIn('client_id', ids).orderBy('id', 'desc') : [];
     const paid = ids.length
-      ? await knex('payments').whereIn('client_id', ids).where({ status: 'paid' }).select('client_id').sum({ total: 'amount_paise' }).groupBy('client_id')
+      ? await knex('payments').whereIn('client_id', ids).where({ status: 'paid' }).select('client_id').sum({ total: 'inr_paise' }).groupBy('client_id')
       : [];
     const paidBy = Object.fromEntries(paid.map((p) => [p.client_id, Number(p.total) / 100]));
     const partners = await partnerNames(result.rows.map((c) => c.partner_id));
@@ -632,6 +633,70 @@ export function adminRoutes(knex) {
     const plan = await knex('plans').where({ id: current.id }).first();
     await log(req, 'plan.update', 'plan', plan.id, { code: plan.code, prices: body.prices.map((p) => [p.durationDays, p.price]) });
     res.json({ plan: (await withPrices([plan]))[0] });
+  });
+
+  /** Prices by country for a product: one row per country, an amount for each of the product's prices. */
+  const countryPricesOf = async (planId) => {
+    const prices = (await pricesByPlan(knex, [{ id: planId }])).get(planId).filter((p) => p.id);
+    const rows = prices.length ? await knex('country_prices').whereIn('price_id', prices.map((p) => p.id)) : [];
+    const byCountry = {};
+    for (const r of rows) {
+      const c = (byCountry[r.country] ||= { country: r.country, name: COUNTRY_NAMES[r.country] || r.country, currency: r.currency, isActive: !!r.is_active, amounts: {} });
+      c.amounts[r.price_id] = Number(r.amount_minor) / minorUnits(r.currency);
+      if (!r.is_active) c.isActive = false;
+    }
+    return {
+      prices: prices.map((p) => ({ id: p.id, durationDays: p.duration_days, label: durationLabel(p.duration_days), inr: p.price_paise / 100 })),
+      countries: Object.values(byCountry).sort((a, b) => a.name.localeCompare(b.name)),
+      currencies: [...PRICE_CURRENCIES, ...PRICE_CURRENCIES_3],
+      countryNames: COUNTRY_NAMES,
+    };
+  };
+  r.get('/plans/:id/country-prices', auth, async (req, res) => {
+    const plan = await knex('plans').where({ id: Number(req.params.id) }).first();
+    if (!plan) throw notFound('Product');
+    res.json(await countryPricesOf(plan.id));
+  });
+  /** Replace a product's prices by country. A country needs an amount for every price, or it pays INR. */
+  r.put('/plans/:id/country-prices', ownerOnly, async (req, res) => {
+    const plan = await knex('plans').where({ id: Number(req.params.id) }).first();
+    if (!plan) throw notFound('Product');
+    const body = parse(
+      z.object({
+        countries: z
+          .array(
+            z.object({
+              country: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, 'Use a two-letter country code, e.g. US.'),
+              currency: z.string().trim().toUpperCase().refine((c) => PRICE_CURRENCIES.includes(c) || PRICE_CURRENCIES_3.includes(c), 'This currency is not supported.'),
+              isActive: z.boolean().default(true),
+              amounts: z.record(z.string(), z.coerce.number().positive().max(100000000)),
+            }),
+          )
+          .max(200),
+      }),
+      req.body,
+    );
+    const prices = (await pricesByPlan(knex, [plan])).get(plan.id).filter((p) => p.id);
+    const ids = prices.map((p) => p.id);
+    const seen = new Set();
+    for (const c of body.countries) {
+      if (c.country === 'IN') throw new ApiError(400, 'VALIDATION', 'India pays the product\'s own INR prices.');
+      if (seen.has(c.country)) throw new ApiError(400, 'VALIDATION', `${c.country} is listed twice.`);
+      seen.add(c.country);
+      if (ids.some((id) => !(c.amounts[id] > 0))) throw new ApiError(400, 'VALIDATION', `Enter a price for every duration for ${COUNTRY_NAMES[c.country] || c.country}.`);
+    }
+    const ts = nowIso();
+    await knex.transaction(async (trx) => {
+      if (ids.length) await trx('country_prices').whereIn('price_id', ids).del();
+      for (const c of body.countries) {
+        const unit = minorUnits(c.currency);
+        for (const id of ids) {
+          await trx('country_prices').insert({ price_id: id, country: c.country, currency: c.currency, amount_minor: Math.round(c.amounts[id] * unit), is_active: c.isActive, created_at: ts, updated_at: ts });
+        }
+      }
+    });
+    await log(req, 'plan.country_prices', 'plan', plan.id, { countries: body.countries.map((c) => c.country) });
+    res.json(await countryPricesOf(plan.id));
   });
 
   // ------------------------------------------------------------- payments

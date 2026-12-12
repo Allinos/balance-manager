@@ -8,6 +8,7 @@ import { Link } from 'react-router-dom';
 import { bootSite, clientApi, money } from '../../api.js';
 import { Spinner, useLoad } from '../../components/ui.jsx';
 import Icon from '../../components/Icons.jsx';
+import CountryPicker, { payMethods, useCountrySite } from '../../components/CountryPicker.jsx';
 import { SiteFooter, SiteHeader } from '../../App.jsx';
 import { ProblemSection } from './Pitch.jsx';
 import { DocTypes, IntroVideo, SavedOnce } from './Showcase.jsx';
@@ -323,7 +324,9 @@ export function planMath(cards) {
     const m = months(p.durationDays);
     const repeat = shortest && p !== shortest ? (shortest.price / months(shortest.durationDays)) * m : 0;
     const save = repeat > p.price ? Math.round(repeat - p.price) : 0;
-    return { perMonth: Math.round(p.price / m), save, savePercent: save ? Math.round((save / repeat) * 100) : 0, shortest };
+    // Whole rupees (₹104/month); cents for small amounts in other currencies ($2.42/month, not $2).
+    const perMonth = p.price / m >= 20 ? Math.round(p.price / m) : Math.round((p.price / m) * 100) / 100;
+    return { perMonth, save, savePercent: save ? Math.round((save / repeat) * 100) : 0, shortest };
   };
 }
 
@@ -402,7 +405,8 @@ export function PricingCards({ product, popularDays = null }) {
 }
 
 export default function ProductPage() {
-  const { data, loading } = useLoad(() => clientApi.get('/site'), [], bootSite());
+  const { data: loaded, loading } = useLoad(() => clientApi.get('/site'), [], bootSite());
+  const data = useCountrySite(loaded);
   if (loading || !data) {
     return (
       <div className="site">
@@ -532,6 +536,7 @@ export default function ProductPage() {
                   ? 'Every plan includes all features, the desktop and the mobile app. The longer the period, the less you pay per year.'
                   : 'All features, the desktop and the mobile app — one simple price.'}
               </p>
+              <CountryPicker pricing={data.pricing} />
             </div>
             {products.length ? (
               products.map((p) => (
@@ -544,7 +549,7 @@ export default function ProductPage() {
               <p className="center muted">DocGen will be available here soon.</p>
             )}
             <p className="secure-note center" style={{ marginTop: 18 }}>
-              <Icon name="lock" size={14} /> Secure payment by Razorpay · UPI, cards, netbanking · License key by email at once
+              <Icon name="lock" size={14} /> Secure payment by Razorpay · {payMethods(products[0]?.currency)} · License key by email at once
             </p>
           </section>
         </div>

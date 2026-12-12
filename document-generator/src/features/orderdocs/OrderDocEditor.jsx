@@ -136,14 +136,14 @@ export default function OrderDocEditor({ params, query }) {
   if (!orderDocsOn(settings)) {
     return (
       <div className="page narrow">
-        <EmptyState icon="file-check" title="Order Documents is switched off" message="Switch on Advanced Order Documents in Settings → Features." action={<button className="btn btn-primary" onClick={() => navigate('/parties')}>Open Features</button>} />
+        <EmptyState icon="file-check" title="Other Documents is switched off" message="Switch on Other Documents in Settings → Features." action={<button className="btn btn-primary" onClick={() => navigate('/parties')}>Open Features</button>} />
       </div>
     );
   }
   if (error || (isNew && !template)) {
     return (
       <div className="page narrow">
-        <EmptyState icon="alert" title="Cannot open this document" message={error || 'This template is not in the library.'} action={<button className="btn" onClick={() => navigate('/orderdocs')}>Back to Order Documents</button>} />
+        <EmptyState icon="alert" title="Cannot open this document" message={error || 'This template is not in the library.'} action={<button className="btn" onClick={() => navigate('/orderdocs')}>Back to Other Documents</button>} />
       </div>
     );
   }
@@ -227,7 +227,7 @@ export default function OrderDocEditor({ params, query }) {
     }
   };
   const remove = async () => {
-    const ok = await confirm({ title: `Delete ${record.title}?`, message: 'It moves to Deleted in Order Documents → My documents, where you can restore it.', confirmText: 'Delete', danger: true });
+    const ok = await confirm({ title: `Delete ${record.title}?`, message: 'It moves to Deleted in Other Documents → My documents, where you can restore it.', confirmText: 'Delete', danger: true });
     if (!ok) return;
     try {
       await deleteOrderDoc(record.id);
@@ -244,7 +244,7 @@ export default function OrderDocEditor({ params, query }) {
   return (
     <div className="editor od-editor" data-testid="od-editor">
       <div className="editor-bar no-print">
-        <button className="icon-btn" onClick={() => navigate(record ? '/orderdocs?tab=saved' : '/orderdocs')} title="Back to Order Documents" aria-label="Back to Order Documents">
+        <button className="icon-btn" onClick={() => navigate(record ? '/orderdocs?tab=saved' : '/orderdocs')} title="Back to Other Documents" aria-label="Back to Other Documents">
           <Icon name="back" />
         </button>
         <div className="editor-title">

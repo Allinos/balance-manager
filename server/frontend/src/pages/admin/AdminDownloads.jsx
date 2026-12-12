@@ -161,7 +161,7 @@ export default function AdminDownloads() {
             </span>
           </div>
           <p className="muted small" style={{ margin: 0 }}>
-            The 30-day trial build of the desktop software. Anyone can download these files from the{' '}
+            The 15-day trial build of the desktop software. Anyone can download these files from the{' '}
             <a href="/free-download" target="_blank" rel="noreferrer">
               Free Download page
             </a>{' '}

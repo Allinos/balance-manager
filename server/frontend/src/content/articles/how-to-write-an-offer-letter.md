@@ -114,7 +114,7 @@ Figures are illustrative. How you structure pay is a payroll decision; under Ind
 - If the candidate negotiates, issue a **revised** offer with a new date, rather than editing by hand.
 - Note the start date in your calendar and prepare the appointment letter in advance.
 
-Most small businesses also need a short set of other HR letters over time: appointment, confirmation, experience and relieving letters. Our list of [HR documents every small business needs](/articles/hr-documents-every-small-business-needs) covers them. DocGen's desktop app has an Order Documents library with offer, appointment, experience and relieving letter formats alongside its business documents ([learn more](/)).
+Most small businesses also need a short set of other HR letters over time: appointment, confirmation, experience and relieving letters. Our list of [HR documents every small business needs](/articles/hr-documents-every-small-business-needs) covers them. DocGen's desktop app has an Other Documents library with offer, appointment, experience and relieving letter formats alongside its business documents ([learn more](/)).
 
 ## Frequently asked questions
 

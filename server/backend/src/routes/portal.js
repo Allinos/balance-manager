@@ -1,4 +1,5 @@
 /** Client portal API: account, business details, plans, checkout, licenses. */
+import { chargeFor, countryPriceMap, detectCountry, minorUnits, siteForCountry } from '../services/pricing.js';
 
 import { Router } from 'express';
 import { z } from 'zod';
@@ -140,7 +141,7 @@ export const publicPayment = (p) => ({
   provider: p.provider,
   providerOrderId: p.provider_order_id,
   providerPaymentId: p.provider_payment_id,
-  amount: p.amount_paise / 100,
+  amount: p.amount_paise / minorUnits(p.currency),
   amountPaise: p.amount_paise,
   currency: p.currency,
   status: p.status,
@@ -226,8 +227,10 @@ export async function sitePayload(knex) {
     recentSales: site.offer?.showBuyers ? await recentSales(knex) : 0,
     popularDays: await popularDays(knex),
     products: await productsOnSale(knex),
+    /** Prices in other countries' currencies; each visitor gets the products in theirs (services/pricing.js). */
+    countryPrices: await countryPriceMap(knex),
     mobileAvailable: downloads.mobile.enabled,
-    /** The public 30-day trial installers (/free-download); [] = "coming soon". */
+    /** The public 15-day trial installers (/free-download); [] = "coming soon". */
     freeTrial: await freeTrialDownloads(knex),
     providers: listProviders(),
     emailEnabled: mailEnabled(),
@@ -239,16 +242,16 @@ export function portalRoutes(knex) {
   const r = Router();
   const auth = requireClient(knex);
 
-  const productsForSale = () => productsOnSale(knex);
-
-  r.get('/plans', async (_req, res) => {
-    res.json({ plans: await productsForSale(), providers: listProviders(), emailEnabled: mailEnabled() });
+  r.get('/plans', async (req, res) => {
+    const site = siteForCountry(await cachedSitePayload(knex), detectCountry(req, req.query.country));
+    res.json({ plans: site.products, pricing: site.pricing, providers: listProviders(), emailEnabled: mailEnabled() });
   });
 
   /** Everything the product page and checkout show: website content, the product(s) for sale, payment methods. */
-  r.get('/site', async (_req, res) => {
+  r.get('/site', async (req, res) => {
     res.set('Cache-Control', 'no-cache');
-    res.json(await cachedSitePayload(knex));
+    res.set('Vary', 'Cookie');
+    res.json(siteForCountry(await cachedSitePayload(knex), detectCountry(req, req.query.country)));
   });
 
   /**
@@ -265,6 +268,8 @@ export function portalRoutes(knex) {
         planId: z.coerce.number().int().positive().optional(),
         priceId: z.coerce.number().int().positive().optional(),
         provider: z.string().max(30).optional(),
+        /** The country the visitor chose on the website (its prices); the amount is looked up here. */
+        country: z.string().trim().max(2).optional().default(''),
         acceptTerms,
         attribution: attributionSchema,
         tracking: trackingSchema,
@@ -299,7 +304,7 @@ export function portalRoutes(knex) {
       await audit(knex, { actorType: 'client', actorId: client.id, action: 'client.checkout_signup', entity: 'client', entityId: client.id, ip: clientIp(req) });
     }
     const price = await resolvePrice(knex, plan, body.priceId);
-    const started = await startPayment(knex, { client, plan, price, provider, req, tracking: body.tracking, refCode: body.attribution?.ref_code });
+    const started = await startPayment(knex, { client, plan, price, provider, req, tracking: body.tracking, refCode: body.attribution?.ref_code, country: body.country });
     res.status(201).json({ ...started, checkoutToken: signPurposeToken('checkout', { sub: String(client.id), pid: started.payment.id }, '6h') });
   });
 
@@ -484,6 +489,7 @@ export function portalRoutes(knex) {
         priceId: z.coerce.number().int().positive().optional(),
         provider: z.string().max(30).optional(),
         renewLicenseId: z.coerce.number().int().positive().optional(),
+        country: z.string().trim().max(2).optional().default(''),
         acceptTerms,
         tracking: trackingSchema,
         /** Referral code kept by the website (30 days), if any. */
@@ -502,7 +508,7 @@ export function portalRoutes(knex) {
       }
       if (!owned.expires_at && owned.duration_days === 0) throw new ApiError(409, 'LICENSE_LIFETIME', 'This license is already valid for life.');
     }
-    res.status(201).json(await startPayment(knex, { client: req.client, plan, price, provider, renewLicenseId: body.renewLicenseId, req, tracking: body.tracking, refCode: body.refCode }));
+    res.status(201).json(await startPayment(knex, { client: req.client, plan, price, provider, renewLicenseId: body.renewLicenseId, req, tracking: body.tracking, refCode: body.refCode, country: body.country }));
   });
 
   /** Confirmation posted by the portal after the provider's checkout completes. */
@@ -592,7 +598,10 @@ async function saleProduct(knex, planId) {
  * Create a payment for one price option and the provider's order. The amount and duration come from the
  * server's price list — never from the browser.
  */
-async function startPayment(knex, { client, plan, price, provider, renewLicenseId = null, req, tracking = {}, refCode = '' }) {
+async function startPayment(knex, { client, plan, price, provider, renewLicenseId = null, req, tracking = {}, refCode = '', country = '' }) {
+  // The amount in the customer's country's currency (or INR), looked up on the server; inr_paise keeps the INR value.
+  const allPrices = (await pricesByPlan(knex, [plan])).get(plan.id);
+  const charge = await chargeFor(knex, plan, price, allPrices, detectCountry(req, country));
   // Kept with the payment for the Meta Conversions API (sent when it is paid, see services/meta.js).
   const track = Object.fromEntries(
     Object.entries({ ...tracking, ip: clientIp(req), ua: String(req.get('user-agent') || '').slice(0, 400) }).filter(([, v]) => v),
@@ -605,8 +614,9 @@ async function startPayment(knex, { client, plan, price, provider, renewLicenseI
     duration_days: price.duration_days,
     renew_license_id: renewLicenseId ?? null,
     provider: provider.name,
-    amount_paise: price.price_paise,
-    currency: plan.currency,
+    amount_paise: charge.amountMinor,
+    currency: charge.currency,
+    inr_paise: charge.inrPaise,
     status: 'created',
     ...(await paymentPartner(knex, client, refCode)),
     meta: JSON.stringify(Object.keys(track).length ? { track } : {}),
@@ -616,7 +626,7 @@ async function startPayment(knex, { client, plan, price, provider, renewLicenseI
   });
   const order = await provider.createOrder({ payment, plan: { ...plan, durationText: durationLabel(price.duration_days) }, client });
   const updated = await updateOne(knex, 'payments', { id: payment.id }, { provider_order_id: order.providerOrderId, status: 'pending', updated_at: nowIso() });
-  await audit(knex, { actorType: 'client', actorId: client.id, action: 'payment.create', entity: 'payment', entityId: payment.id, details: { plan: plan.code, days: price.duration_days, provider: provider.name }, ip: clientIp(req) });
+  await audit(knex, { actorType: 'client', actorId: client.id, action: 'payment.create', entity: 'payment', entityId: payment.id, details: { plan: plan.code, days: price.duration_days, provider: provider.name, currency: charge.currency, country: charge.country }, ip: clientIp(req) });
   return { payment: publicPayment({ ...updated, plan_name: plan.name }), checkout: order.checkout };
 }
 

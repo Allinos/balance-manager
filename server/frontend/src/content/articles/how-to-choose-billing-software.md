@@ -100,7 +100,7 @@ By day 7 you will know.
 
 ## Where DocGen fits
 
-To be transparent, DocGen is our product. [DocGen](/) suits small businesses that want offline billing on Windows, macOS or Linux, with invoices, quotations, proforma invoices, challans, orders, credit and debit notes and receipts, a customer ledger with WhatsApp/SMS reminders, and a pay-once license for 1, 2 or 5 years after a 30-day trial. It is not full accounting software, it does not generate e-invoice IRNs, and it has fewer integrations than cloud suites. Run it through the checklist like anything else; if it does not fit, our comparisons of the [best GST billing software in India](/articles/best-gst-billing-software-india) and [free invoice software](/articles/top-10-free-invoice-software-for-small-business) list alternatives.
+To be transparent, DocGen is our product. [DocGen](/) suits small businesses that want offline billing on Windows, macOS or Linux, with invoices, quotations, proforma invoices, challans, orders, credit and debit notes and receipts, a customer ledger with WhatsApp/SMS reminders, and a pay-once license for 1, 2 or 5 years after a 15-day trial. It is not full accounting software, it does not generate e-invoice IRNs, and it has fewer integrations than cloud suites. Run it through the checklist like anything else; if it does not fit, our comparisons of the [best GST billing software in India](/articles/best-gst-billing-software-india) and [free invoice software](/articles/top-10-free-invoice-software-for-small-business) list alternatives.
 
 ## Frequently asked questions
 

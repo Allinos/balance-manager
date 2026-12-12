@@ -1,5 +1,5 @@
 /**
- * /free-download: the public 30-day free trial of DocGen Desktop. Only the trial installers the admin uploads in
+ * /free-download: the public 15-day free trial of DocGen Desktop. Only the trial installers the admin uploads in
  * Admin → Downloads → "Free trial" (or a trial link) are offered here — never the licensed installers of the client
  * panel. The files come from GET /api/free-download/:platform (backend/src/app.js); the list is part of the website
  * data (sitePayload → freeTrial), so the page is complete in the server-rendered HTML. Nothing uploaded yet →
@@ -14,10 +14,12 @@ import { fileSize, PLATFORM_INFO } from '../../components/Downloads.jsx';
 import { SiteFooter, SiteHeader } from '../../App.jsx';
 import { PLAY_STORE_URL } from '../../constants.js';
 
-export const TRIAL_DAYS = 30;
+export const TRIAL_DAYS = 15;
+/** Documents that can still be created after the trial, in total (deleting one does not give it back). */
+export const FREE_DOCS_AFTER_TRIAL = 3;
 
 const INCLUDED = [
-  ['zap', `${TRIAL_DAYS} days free`, 'The full desktop software for a month: GST invoices, quotations, delivery challans, receipts, letters and every other document type, with the templates.'],
+  ['zap', `${TRIAL_DAYS} days free`, 'The full desktop software: GST invoices, quotations, delivery challans, receipts, letters and every other document type, with the templates.'],
   ['monitor', 'Works offline', 'No internet needed to create, print or save documents as PDF. Your business data stays on your computer — never uploaded.'],
   ['lock', 'No payment details', 'Download and install without a card or UPI. Nothing renews automatically.'],
   ['key', 'Then a license — only if you like it', 'After the trial, buy a license (pay once for the period you choose) and sign in with your account to keep using DocGen.'],
@@ -52,7 +54,7 @@ const STEPS = {
 
 export const FREE_DOWNLOAD_FAQ = [
   ['Is the DocGen free trial really free?', `Yes. The trial is free for ${TRIAL_DAYS} days, with no payment details and no automatic renewal. You pay only if you decide to buy a license.`],
-  ['What happens after 30 days?', 'DocGen asks you to buy a license or sign in with an account that has one. Your documents, customers and products stay on your computer, so you continue right where you left off.'],
+  [`What happens after ${TRIAL_DAYS} days?`, `You can still create ${FREE_DOCS_AFTER_TRIAL} more documents for free (in total — deleting a document does not give it back). After that DocGen asks you to buy a license or sign in with an account that has one. Your documents, customers and products stay on your computer, so you continue right where you left off.`],
   ['Do I need internet?', 'Only to download and install DocGen (and, after the trial, to activate your license). Creating, printing and saving documents works offline.'],
   ['Windows says “Windows protected your PC”. Is DocGen safe?', 'This SmartScreen message appears for new installers that have not been downloaded by many people yet. Click More info → Run anyway. Download DocGen only from this website.'],
   ['Can I use DocGen on my phone?', 'Yes. DocGen for Android is free to start on Google Play. With a license you can also use DocGen Mobile, the installable web app for Android and iPhone.'],

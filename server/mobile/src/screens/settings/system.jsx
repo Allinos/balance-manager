@@ -13,6 +13,7 @@ import { APP_VERSION, signOut } from '../../lib/license.js';
 import { isInstalled, updateApp } from '../../lib/install.js';
 import { shortDate, useApp } from '../../data.jsx';
 import { SaveBar, useSettingsDraft } from './parts.jsx';
+import { TrialSection } from '../Activation.jsx';
 
 export function TaxSection() {
   const { draft, set, dirty, save } = useSettingsDraft(['taxSystem', 'taxLabel', 'taxRates', 'defaultTaxRate']);
@@ -195,6 +196,11 @@ export function NumberingSection() {
 
 export function LicenseSection() {
   const { lic, check, reload } = useApp();
+  if (lic.trial) return <TrialSection />;
+  return <LicenseCard lic={lic} check={check} reload={reload} />;
+}
+
+function LicenseCard({ lic, check, reload }) {
   const { toast, confirm } = useUi();
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);

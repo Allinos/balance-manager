@@ -5,7 +5,7 @@ import { Link, useRouter } from '../router/router.jsx';
 import { useAppData } from '../hooks/useAppData.jsx';
 import { useShortcuts } from '../hooks/useShortcuts.js';
 import { useToast } from '../hooks/useUi.jsx';
-import { BUSINESS_TYPES, DOCUMENT_TYPES } from '../config/documentTypes.js';
+import { DOCUMENT_TYPES, mainDocTypes, typesForNew } from '../config/documentTypes.js';
 import { APP_CONFIG } from '../config/appConfig.js';
 import { openExternal } from '../services/systemService.js';
 import TrialLine from '../features/license/TrialLine.jsx';
@@ -28,10 +28,11 @@ const COLLAPSE_KEY = 'docgen.sidebar.collapsed';
 export function NewDocumentModal({ onClose }) {
   const { navigate } = useRouter();
   const { settings } = useAppData();
-  const business = BUSINESS_TYPES.find((b) => b.id === settings.businessType);
-  const preferred = new Set(settings.visibleDocTypes || business?.types || []);
-  const first = DOCUMENT_TYPES.filter((t) => preferred.has(t.id));
-  const rest = DOCUMENT_TYPES.filter((t) => !preferred.has(t.id));
+  // The business's four main document types first; every other type one click away.
+  const main = mainDocTypes(settings);
+  const first = main.map((id) => DOCUMENT_TYPES.find((t) => t.id === id));
+  const rest = typesForNew(settings).filter((t) => !main.includes(t.id));
+  const [more, setMore] = useState(false);
   const card = (t) => (
     <button
       key={t.id}
@@ -50,12 +51,19 @@ export function NewDocumentModal({ onClose }) {
   return (
     <Modal title="Create a new document" onClose={onClose} size="lg">
       <div className="type-grid">{first.map(card)}</div>
-      {rest.length > 0 && (
-        <>
-          <h4 className="modal-subhead">More document types</h4>
-          <div className="type-grid">{rest.map(card)}</div>
-        </>
-      )}
+      {rest.length > 0 &&
+        (more ? (
+          <>
+            <h4 className="modal-subhead">More document types</h4>
+            <div className="type-grid" data-testid="more-doc-types">
+              {rest.map(card)}
+            </div>
+          </>
+        ) : (
+          <button className="btn btn-ghost btn-block more-types-btn" onClick={() => setMore(true)} data-testid="show-more-doc-types">
+            <Icon name="plus" size={16} /> More document types ({rest.length})
+          </button>
+        ))}
     </Modal>
   );
 }
@@ -103,7 +111,10 @@ export default function AppLayout({ children }) {
   const navItem = (item) => (
     <Link key={item.to} to={item.to} className={`nav-item ${active(item) ? 'active' : ''}`} title={collapsed ? item.label : undefined}>
       <Icon name={item.icon} />
-      <span className="nav-text">{item.label}</span>
+      <span className="nav-text">
+        {item.label}
+        {item.sub && <small className="nav-sub">{item.sub}</small>}
+      </span>
     </Link>
   );
 
@@ -130,7 +141,7 @@ export default function AppLayout({ children }) {
           {/* Customers / Vendors appear here once switched on; + Add More leads to Settings-style feature switches. */}
           {enabledModules(settings).length > 0 &&
             navItem({ to: '/parties/all', label: 'Customers & Vendors', icon: 'users', match: ['/parties/all', '/parties/customer', '/parties/vendor', '/party'] })}
-          {orderDocsOn(settings) && navItem({ to: '/orderdocs', label: 'Order Documents', icon: 'file-check', match: ['/orderdocs'] })}
+          {orderDocsOn(settings) && navItem({ to: '/orderdocs', label: 'Other Documents', sub: 'Other Business-Related Documents', icon: 'file-check', match: ['/orderdocs'] })}
           {(
             <Link
               to="/parties"

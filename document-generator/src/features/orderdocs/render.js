@@ -1,5 +1,5 @@
 /**
- * Order Documents: turns a library template (templates/SCHEMA.md) plus the form values into the parts of a printed
+ * Other Documents: turns a library template (templates/SCHEMA.md) plus the form values into the parts of a printed
  * document, and parses the body's mini-markup into blocks for the renderer.
  */
 

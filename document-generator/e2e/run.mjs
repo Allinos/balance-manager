@@ -4,7 +4,7 @@
  *
  * Phases (each is a fresh app launch; the data folder persists between phases
  * unless noted):
- *   1  first launch: setup wizard → activation cards → skip (30-day trial)
+ *   1  first launch: 4-step setup (country, business, template, activate) → skip (15-day trial)
  *   2  remote configuration + HTML ad (sandboxed) + anonymous ad counters
  *   3  UI: sidebar collapse, branding, reynrel.in link, Help & Support (server videos)
  *   4  Professional GST invoice: GSTIN → state code, IGST, units, extra fields
@@ -14,7 +14,7 @@
  *   8  settings: custom units, customers page, searchable selects
  *   9  account sign-in → licensed → sign out
  *  10  configuration schedule: no re-check before due; re-check when due (clock +31 d)
- *  11  30 days ended → activation popup → activation code AB12-CD34-EF56
+ *  11  15 days ended → 3 free documents (count kept when deleted) → activation popup → activation code AB12-CD34-EF56
  *  12  server offline → cached config still used; failed attempt recorded
  *  13  server back → check succeeds and is rescheduled
  *  14  license expired on the server → gate
@@ -77,7 +77,7 @@ const exec = (script, args = []) => wd('POST', s('/execute/sync'), { script, arg
 const invoke = (cmd, args = {}) =>
   wd('POST', s('/execute/async'), {
     script: `const done = arguments[arguments.length - 1];
-      window.__TAURI_INTERNALS__.invoke(arguments[0], arguments[1]).then(done, (e) => done({ __error: String(e) }));`,
+      window.__TAURI_INTERNALS__.invoke(arguments[0], arguments[1]).then(done, (e) => done({ __error: typeof e === "string" ? e : e?.message || JSON.stringify(e) }));`,
     args: [cmd, args],
   });
 async function find(css, timeout = 8000) {
@@ -357,7 +357,20 @@ async function main() {
     section('1. First launch: setup wizard and activation choices');
     await startApp();
     await waitForText('Welcome to DocGen');
-    check((await bodyText()).includes('Create. Manage. Grow.'), 'welcome shows name and tagline');
+    check(await exists('[data-testid="country-IN"].active'), 'setup: India is the default country');
+    check((await textOf('[data-testid="country-summary"]')).includes('GST') && (await textOf('[data-testid="country-summary"]')).includes('INR'), 'setup: India sets GST and INR in one line');
+    await clickCss('[data-testid="country-CA"]');
+    const caSummary = await textOf('[data-testid="country-summary"]');
+    check(caSummary.includes('GST/HST') && caSummary.includes('CAD'), `setup: Canada sets GST/HST and CAD (${caSummary})`);
+    await clickCss('[data-testid="country-IN"]');
+    check(!(await exists('[data-testid="tax-GST"]')), 'setup: tax choices stay closed until "Change"');
+    await clickCss('[data-testid="setup-change-tax"]');
+    check(await exists('[data-testid="tax-GST"].active'), 'setup: GST is selected for an Indian business (INR)');
+    await clickCss('[data-testid="tax-OTHER"]');
+    check(await exists('[data-testid="setup-tax-name"]') && (await exists('[data-testid="setup-tax-rate"]')), 'setup: own tax name and rate fields');
+    await clickCss('[data-testid="tax-GST"]');
+    check(!(await exists('[data-testid="setup-tax-name"]')), 'setup: back to GST');
+    check(!(await exists('.setup-preview')), 'setup: no invoice on the country step');
     check((await textOf('[data-testid="setup-tutorial"]')).includes('Watch Configuration Tutorial') && (await exists('[data-testid="setup-tutorial"] svg')), 'setup: YouTube "Watch Configuration Tutorial" button');
     await shot('01-welcome');
     await clickCss('[data-testid="setup-next"]');
@@ -371,19 +384,11 @@ async function main() {
     check((await exec('return document.querySelectorAll(".ss-option:not(.create)").length')) === 1, 'typing filters the state list');
     await clickText('Maharashtra', '.ss-option');
     await shot('02-company');
-    await clickCss('[data-testid="setup-next"]');
+    check((await exec('return document.querySelectorAll(".business-option").length')) === 4, 'setup: four kinds of business, each with its 4 documents');
     await clickCss('[data-testid="business-trading"]');
     await clickCss('[data-testid="setup-next"]');
-    await waitForText('Which tax do you charge?');
-    check(await exists('[data-testid="tax-GST"].active'), 'setup: GST is selected for an Indian business (INR)');
-    await clickCss('[data-testid="tax-OTHER"]');
-    check(await exists('[data-testid="setup-tax-name"]') && (await exists('[data-testid="setup-tax-rate"]')), 'setup: own tax name and rate fields');
-    await clickCss('[data-testid="tax-GST"]');
-    check(!(await exists('[data-testid="setup-tax-name"]')), 'setup: back to GST');
-    check(!(await exists('.setup-preview')), 'setup: no invoice on the tax step');
-    await shot('03-tax');
-    await clickCss('[data-testid="setup-next"]');
     await waitForText('Pick an invoice template');
+    check((await exec('return document.querySelectorAll(".setup-template-row .style-option").length')) === 4, 'setup: the four featured templates');
     check(await exists('[data-testid="template-tally-pro"].active'), 'setup: template step, Professional selected for GST');
     await clickCss('[data-testid="template-tally-pro"]');
     await shot('03b-template');
@@ -409,13 +414,15 @@ async function main() {
     await find('[data-testid="type-cards"]');
     check((await exec('return location.hash')) === '#/dashboard', 'Skip opens the Dashboard directly');
     const line = await textOf('[data-testid="trial-line"]');
-    check(line.trim() === '30 Days' && !/trial/i.test(await bodyText()), `thin green line with remaining days only (${line.trim()})`);
+    check(line.trim() === '15 Days' && !/trial/i.test(await bodyText()), `thin green line with remaining days only (${line.trim()})`);
 
     // ------------------------------------------------------------------ 2
     section('2. Server configuration and HTML advertisement');
     await sleep(6500);
     check(!(await exists('[data-testid="ad-popup"]')), 'no ads in the first 15 days, even if the server allows them earlier');
-    await relaunch({ ...online, DOCGEN_CLOCK_OFFSET_DAYS: '16' });
+    // 16 days after the first start (ads only; the 15-day trial clock is left alone for the next sections).
+    await invoke('ad_state_set', { values: { firstOpenAt: Date.now() - 16 * 86400000 } });
+    await relaunch({ ...online });
     await find('[data-testid="ad-popup"]', 20000);
     const adInfo = await exec(`const f=document.querySelector('[data-testid=ad-frame]');
       return { sandbox: f.getAttribute('sandbox'), srcdoc: f.getAttribute('srcdoc') || '', blocked: f.contentDocument === null, title: document.title, text: document.querySelector('[data-testid=ad-popup]').innerText };`);
@@ -653,8 +660,12 @@ async function main() {
     await sleep(400);
     await clickCss('[data-testid="new-document"]');
     await waitForText('Create a new document');
+    const mainCount = await exec('return document.querySelectorAll(".modal .type-grid:not([data-testid=more-doc-types]) > *").length');
+    check(mainCount === 4 && (await exists('[data-testid="show-more-doc-types"]')), `+ New Document shows the 4 main document types first (${mainCount}) and "More document types"`);
+    await clickCss('[data-testid="show-more-doc-types"]');
+    await find('[data-testid="more-doc-types"]');
     const chooserText = await exec('return document.querySelector(".modal").innerText');
-    check(chooserText.includes('Reverse Quotation') && chooserText.includes('Payment Voucher'), '+ New Document opens the chooser, which lists Reverse Quotation and Payment Voucher');
+    check(chooserText.includes('Reverse Quotation') && chooserText.includes('Payment Voucher'), 'the full list includes Reverse Quotation and Payment Voucher');
     await exec(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))`);
     await sleep(300);
     check(await exec('const b=document.querySelector("[data-testid=new-document]"); return b.nextElementSibling === document.querySelector("[data-testid=sales-download]")'), 'Download button next to New Document');
@@ -733,16 +744,18 @@ async function main() {
     const qtnCard = await exec('return document.querySelector("[data-testid=card-QUOTATION]").innerText');
     check(invCard.includes('Invoices') && invCard.includes('1') && qtnCard.includes('Quotations') && qtnCard.includes('1'), `Dashboard cards show type and document count (${invCard.replace(/\n/g, ' ')} / ${qtnCard.replace(/\n/g, ' ')})`);
     const rows = () => exec('return new Set([...document.querySelectorAll("[data-testid^=card-]")].map(c=>Math.round(c.getBoundingClientRect().top))).size');
-    check((await exec('return document.querySelectorAll("[data-testid^=card-]").length')) === 8 && (await rows()) === 2, 'eight cards in exactly two rows');
+    check((await exec('return document.querySelectorAll("[data-testid^=card-]").length')) === 4 && (await rows()) === 1, 'the business type’s 4 document types as cards in one row (set up with 4 types)');
     const plus = await exec('const b=document.querySelector("[data-testid=create-TAX_INVOICE]").getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height), getComputedStyle(document.querySelector("[data-testid=create-TAX_INVOICE]")).borderRadius]');
     check(plus[0] === plus[1] && plus[0] >= 30 && plus[2] === '50%', `round + button (${plus.join(' ')})`);
     await clickCss('[data-testid="customize-dashboard"]');
     await clickCss('[data-testid="customize-PAYMENT_RECEIPT"]');
     await clickCss('[data-testid="customize-GOODS_RECEIPT"]');
     await clickCss('[data-testid="customize-CREDIT_NOTE"]');
+    await clickCss('[data-testid="customize-DEBIT_NOTE"]');
+    await clickCss('[data-testid="customize-PURCHASE_ORDER"]');
     await clickCss('[data-testid="customize-save"]');
     await sleep(600);
-    check((await exists('[data-testid="card-PAYMENT_RECEIPT"]')) && !(await exists('[data-testid="card-GOODS_RECEIPT"]')) && (await rows()) === 2, 'Customize adds/removes cards; still two rows');
+    check(!(await exists('[data-testid="card-PAYMENT_RECEIPT"]')) && (await exists('[data-testid="card-GOODS_RECEIPT"]')) && (await exec('return document.querySelectorAll("[data-testid^=card-]").length')) === 7 && (await rows()) === 2, 'Customize adds/removes cards (7 cards in two rows)');
     check(await exec('return !!document.querySelector(".page-header [data-testid=customize-dashboard]")'), 'Customize button is in the Dashboard title line');
     // Few cards keep a sensible width: 2 cards → a quarter of the row each.
     const cardIds = await exec('return [...document.querySelectorAll("[data-testid^=card-]")].map(c=>c.dataset.testid.slice(5))');
@@ -1313,11 +1326,30 @@ async function main() {
     check(!(await exists('[data-testid="ad-popup"]')), 'same ad not repeated (per-ad frequency)');
 
     // ----------------------------------------------------------------- 11
-    section('11. Trial ended → activation code');
-    await relaunch({ ...online, DOCGEN_CLOCK_OFFSET_DAYS: '31' });
+    section('11. Trial ended → 3 free documents → activation code');
+    await relaunch({ ...online, DOCGEN_CLOCK_OFFSET_DAYS: '16' });
+    await find('[data-testid="free-docs-notice"]');
+    check((await textOf('[data-testid="free-docs-left"]')).includes('3 more documents'), 'after 15 days: notice with 3 free documents left');
+    await shot('15b-free-docs');
+    await clickCss('[data-testid="free-docs-continue"]');
+    const freeSave = async (n) =>
+      invoke('document_save', { payload: { defaultPrefix: 'INV', items: [], taxes: [], document: { document_type: 'TAX_INVOICE', status: 'DRAFT', issue_date: '2026-12-01', party_name: `Free ${n}`, grand_total: '0' } } });
+    const firstFree = await freeSave(1);
+    check((await invoke('license_status')).freeDocsLeft === 2, 'a new document uses one free document');
+    await invoke('document_delete', { id: firstFree.id }).catch(() => {});
+    check((await invoke('license_status')).freeDocsLeft === 2, 'deleting it does not give it back');
+    await freeSave(2);
+    await freeSave(3);
+    // The test's invoke() returns a refused command as { __error } instead of throwing.
+    const fourth = await freeSave(4);
+    const refused = JSON.stringify(fourth ?? '');
+    check(refused.includes('3 free documents are used'), `the fourth document is refused (${refused.slice(0, 160)})`);
+    // The monthly configuration check is due (as 30 days after the first one).
+    await invoke('ad_state_set', { values: { nextConfigCheckAt: Date.now() - 60000 } });
+    await relaunch({ ...online, DOCGEN_CLOCK_OFFSET_DAYS: '16' });
     await find('[data-testid="activation-required"]');
     const popup = await textOf('[data-testid="activation-required"]');
-    check(popup.includes('Your 30-day period has ended') && popup.includes('You can request through email or call for extending your time.'), 'activation popup explains the 30-day period has ended');
+    check(popup.includes('15-day free trial has ended') && popup.includes('You can request through email or call for extending your time.'), 'activation popup explains the trial and free documents have ended');
     check((await exec('return document.querySelectorAll("[data-testid=activation-required] .activate-card").length')) === 2 && !(await exists('[data-testid="license-skip"]')), 'popup has the two cards and no Skip');
     await exec(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))`);
     await sleep(300);
@@ -1326,7 +1358,7 @@ async function main() {
     await sleep(4000);
     adState = await invoke('ad_state_get');
     const secondFetch = Number(adState.lastConfigFetchAt);
-    check(secondFetch > firstFetch + 30 * 86400000, 'overdue check ran at startup (monthly schedule)');
+    check(secondFetch > firstFetch, 'overdue check ran at startup (monthly schedule)');
     await clickCss('[data-testid="choose-code"]');
     await type('[data-testid="license-code"]', seed.spare.code);
     await clickCss('[data-testid="license-activate"]');
@@ -1385,7 +1417,7 @@ async function main() {
     await waitForText('Welcome to DocGen');
     await clickCss('[data-testid="setup-next"]');
     await type('[data-testid="setup-company"]', 'Offline Traders');
-    for (let i = 0; i < 4; i += 1) await clickCss('[data-testid="setup-next"]');
+    for (let i = 0; i < 2; i += 1) await clickCss('[data-testid="setup-next"]'); // Business → Template → Activate
     await clickCss('[data-testid="choose-login"]');
     await waitForText('not connected to the license server');
     check(true, 'offline build explains that sign-in needs a server');
@@ -1394,6 +1426,9 @@ async function main() {
     await sleep(6500);
     check(!(await exists('[data-testid="ad-popup"]')), 'no ad on the first day');
     await relaunch({ ...OFFLINE, DOCGEN_CLOCK_OFFSET_DAYS: '16' });
+    // The trial is over (15 days): the free-documents notice comes first, the ad after it is closed.
+    await find('[data-testid="free-docs-notice"]');
+    await clickCss('[data-testid="free-docs-continue"]');
     await find('[data-testid="ad-popup"]', 15000);
     check((await textOf('[data-testid="ad-popup"]')).includes('Billing & inventory software'), 'built-in reynrel.in ad after ~15 days offline');
     check(await exec('const i=document.querySelector("[data-testid=ad-popup] .ad-image"); return !!i && i.complete && i.naturalWidth > 0'), 'built-in ad picture loads offline (bundled)');
@@ -1401,11 +1436,14 @@ async function main() {
     await clickCss('[data-testid="ad-close"]');
     check(!(await exists('[data-testid="ad-popup"]')), 'built-in ad closes');
     await relaunch({ ...OFFLINE, DOCGEN_CLOCK_OFFSET_DAYS: '20' });
+    await find('[data-testid="free-docs-notice"]');
+    await clickCss('[data-testid="free-docs-continue"]');
     await go('#/manager');
     await sleep(6500);
     check(!(await exists('[data-testid="ad-popup"]')), 'built-in ad not repeated within 15 days');
     await relaunch({ ...OFFLINE, DOCGEN_CLOCK_OFFSET_DAYS: '0' });
-    check((await invoke('license_status')).trialDaysLeft === 10, 'setting the clock back does not extend the trial');
+    const back = await invoke('license_status');
+    check(back.mode === 'expired' && back.trialDaysLeft === 0, 'setting the clock back does not extend the trial');
 
     // ----------------------------------------------------------------- 16
     section('16. Performance with 20,000 documents');

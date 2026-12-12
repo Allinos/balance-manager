@@ -19,6 +19,7 @@ import { audit, bumpStat, getSiteConfig } from './services/common.js';
 import { pixelScript, validPixelId, withPixel } from './services/meta.js';
 import { landingShell, offerShell, withShell } from './services/prerender.js';
 import { cachedSitePayload } from './routes/portal.js';
+import { detectCountry, siteForCountry } from './services/pricing.js';
 import { findPartner, normaliseCode, recordClick } from './services/partners.js';
 import { partnerAdminRoutes, partnerPortalRoutes } from './routes/partners.js';
 import { DEFAULT_PATHS, loadRenderer, robotsTxt, sitemapXml, withHead } from './services/ssr.js';
@@ -235,7 +236,9 @@ export function createApp(knex, { logger = console, vite = null } = {}) {
       let html = withShell(indexHtml, '', null);
       if (!req.path.startsWith('/admin') && !req.path.startsWith('/account')) {
         try {
-          const payload = await cachedSitePayload(knex);
+          // Products in the visitor's currency (country from the dg_country cookie or the CDN's country header).
+          const payload = siteForCountry(await cachedSitePayload(knex), detectCountry(req));
+          res.set('Vary', 'Cookie');
           const offerOff = req.path === '/offer' && payload.site?.offer?.enabled === false;
           let page = null;
           try {

@@ -5269,3 +5269,43 @@ a.stat:hover {
     flex-shrink: 0;
   }
 }
+
+/* "Prices for: [country]" (components/CountryPicker.jsx) */
+.country-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+  padding: 4px 6px 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 13px;
+  max-width: 100%;
+}
+.country-picker select {
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  padding: 4px 2px;
+  cursor: pointer;
+  min-width: 0;
+  max-width: 220px;
+  text-overflow: ellipsis;
+}
+.country-picker select:focus-visible {
+  outline: 2px solid var(--accent);
+  border-radius: 6px;
+}
+.country-picker.small {
+  margin-top: 4px;
+  align-self: flex-start;
+}
+.country-picker.center {
+  display: flex;
+  width: fit-content;
+  margin: 10px auto 0;
+}

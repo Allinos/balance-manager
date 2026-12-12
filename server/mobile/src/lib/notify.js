@@ -9,6 +9,7 @@
 import { getType } from '@desktop/config/documentTypes.js';
 import { formatMoney } from '@desktop/utils/format.js';
 import { bridge, native, openLink } from './native.js';
+import { intlPhone } from '@desktop/config/countries.js';
 
 export const SMS_SETTING = 'smsAlerts';
 export const smsOn = (settings) => native() && !!settings?.[SMS_SETTING];
@@ -16,13 +17,15 @@ export const smsOn = (settings) => native() && !!settings?.[SMS_SETTING];
 /** Documents that send an SMS alert when first saved (a saved bill counts as created, draft or issued). */
 const SMS_TYPES = new Set(['TAX_INVOICE', 'SERVICE_INVOICE', 'BILL_OF_SUPPLY', 'RETAIL_BILL', 'PURCHASE_INVOICE', 'PAYMENT_RECEIPT', 'PAYMENT_VOUCHER', 'CREDIT_NOTE', 'DEBIT_NOTE']);
 
-/** A phone number as WhatsApp / SMS expect it: digits, Indian numbers with 91 in front. */
-export function phoneDigits(phone, country = '91') {
-  let d = String(phone || '').replace(/[^\d+]/g, '');
-  if (d.startsWith('+')) return d.slice(1);
-  d = d.replace(/^0+/, '');
-  if (d.length === 10) return `${country}${d}`;
-  return d.length >= 8 ? d : '';
+/** The company country's calling code, set by the app from Settings → Company (India: 91). */
+let dialCode = '91';
+export const setDialCode = (code) => {
+  dialCode = code || '91';
+};
+
+/** A phone number as WhatsApp / SMS expect it: digits, national numbers with the company country's code in front. */
+export function phoneDigits(phone, country = dialCode) {
+  return intlPhone(phone, country);
 }
 
 const amount = (v, doc) => formatMoney(v, { currency: doc?.currency || 'INR', currency_symbol: doc?.currency_symbol || '₹', currency_decimals: doc?.currency_decimals ?? 2 });

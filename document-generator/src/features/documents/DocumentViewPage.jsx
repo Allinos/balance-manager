@@ -6,6 +6,7 @@ import { Menu, Spinner, StatusBadge } from '../../components/Common.jsx';
 import StatusEditor from '../../components/StatusEditor.jsx';
 import { getType, normaliseTemplate, statusLabel, TEMPLATES, TYPE_MAP } from '../../config/documentTypes.js';
 import { resolveDocSettings, withDocumentOptions } from '../../config/defaults.js';
+import { dialCodeOf, intlPhone } from '../../config/countries.js';
 import { getDocument, setDocumentTemplate } from '../../services/documentService.js';
 import { openExternal, printCurrent, savePdf } from '../../services/systemService.js';
 import { TemplateSelect } from '../../components/TemplateCards.jsx';
@@ -29,8 +30,9 @@ function parseMeta(meta) {
 /** Simple contact panel for the document's customer/vendor. */
 function ContactPanel({ doc, onClose }) {
   const toast = useToast();
+  const { company } = useAppData();
   const phoneDigits = (doc.party_phone || '').replace(/[^\d+]/g, '');
-  const waNumber = phoneDigits.replace(/^\+/, '').replace(/^0+/, '');
+  const waNumber = intlPhone(doc.party_phone, dialCodeOf(company));
   const open = (url) => openExternal(url).catch((e) => toast.error(e.message));
   return (
     <Modal title="Contact" onClose={onClose} size="sm">
@@ -62,7 +64,7 @@ function ContactPanel({ doc, onClose }) {
         <button className="btn" disabled={!doc.party_email} onClick={() => open(`mailto:${doc.party_email}?subject=${encodeURIComponent(doc.document_number)}`)}>
           <Icon name="mail" /> Email
         </button>
-        <button className="btn" disabled={waNumber.length < 8} onClick={() => open(`https://wa.me/${waNumber.length === 10 ? `91${waNumber}` : waNumber}`)}>
+        <button className="btn" disabled={waNumber.length < 8} onClick={() => open(`https://wa.me/${waNumber}`)}>
           <Icon name="message" /> WhatsApp
         </button>
       </div>

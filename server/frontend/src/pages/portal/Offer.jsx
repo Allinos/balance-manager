@@ -16,6 +16,7 @@ import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { bootSite, clientApi, money } from '../../api.js';
 import { Spinner, useLoad } from '../../components/ui.jsx';
 import Icon from '../../components/Icons.jsx';
+import CountryPicker, { payMethods, useCountrySite } from '../../components/CountryPicker.jsx';
 import { SUPPORT_EMAIL } from '../../constants.js';
 import { CheckoutForm, PurchaseSuccess } from './Checkout.jsx';
 import { licenseLength, period, planBadge, planCards, planMath, recommendedPlan } from './ProductPage.jsx';
@@ -43,7 +44,11 @@ const store = {
 const local = () => (typeof localStorage === 'undefined' ? null : localStorage);
 
 /** Regular price shown crossed out: `percent` above the real price, rounded up to ₹100 (₹1,250 + 20 % → ₹1,500). */
-export const regularPrice = (price, percent) => (percent > 0 ? Math.ceil((price * (1 + percent / 100)) / 100) * 100 : 0);
+/** Rounded up to ₹100 in rupees (₹1,250 → ₹1,600), to a whole unit in other currencies ($29 → $38). */
+export const regularPrice = (price, percent, currency = 'INR') => {
+  const step = currency === 'INR' ? 100 : 1;
+  return percent > 0 ? Math.ceil((price * (1 + percent / 100)) / step) * step : 0;
+};
 
 /** Seconds left of this visitor's offer window (kept in localStorage, so reloading does not restart it); a new window starts when it runs out. */
 function useCountdown(minutes) {
@@ -123,7 +128,7 @@ function Plans({ product, priceId, onPick, percent, revealed, popularDays }) {
   return (
     <div className="offer-plans" role="radiogroup" aria-label="Choose your plan">
       {cards.map((p) => {
-        const regular = regularPrice(p.price, percent);
+        const regular = regularPrice(p.price, percent, product.currency);
         const on = p.id === priceId;
         const { perMonth, save, savePercent, shortest } = math(p);
         // "Most popular" only when real orders say so; otherwise the 1-year plan is simply "Recommended".
@@ -639,7 +644,8 @@ const HERO_POINTS = ['GST & Non-GST', `${DOC_COUNT} document types`, 'Saved cust
 export default function OfferPage() {
   const location = useLocation();
   const [params] = useSearchParams();
-  const { data, loading } = useLoad(() => clientApi.get('/site'), [], bootSite());
+  const { data: loaded, loading } = useLoad(() => clientApi.get('/site'), [], bootSite());
+  const data = useCountrySite(loaded);
   const [priceId, setPriceId] = useState(null);
   // Prices show at once (the server puts the same hero into the HTML, so nothing changes when the app starts).
   const revealed = true;
@@ -690,7 +696,7 @@ export default function OfferPage() {
     product.prices.find((p) => p.id === recommendedPlan(cards)?.id) ||
     product.prices[0];
   const percent = Number(offer.regularPricePercent) || 0;
-  const regular = regularPrice(price.price, percent);
+  const regular = regularPrice(price.price, percent, product.currency);
   const off = regular > price.price ? Math.round(((regular - price.price) / regular) * 100) : 0;
   const cheapest = cards.reduce((a, b) => (b.price < a.price ? b : a), cards[0]);
   const rating = Number(offer.rating) || 0;
@@ -760,7 +766,7 @@ export default function OfferPage() {
             <div className="hero-offer" data-testid="offer-start">
               <span>
                 Start with {cheapest.durationDays ? period(cheapest.durationDays) : 'a lifetime license'} —{' '}
-                <PriceDrop price={cheapest.price} regular={regularPrice(cheapest.price, percent)} currency={product.currency} revealed={revealed} />
+                <PriceDrop price={cheapest.price} regular={regularPrice(cheapest.price, percent, product.currency)} currency={product.currency} revealed={revealed} />
               </span>
               <small>{payOnce(cheapest.durationDays)} · No auto-debit · Renew only if you like it · 7-day refund policy</small>
             </div>
@@ -863,7 +869,7 @@ export default function OfferPage() {
                 </span>
               </div>
               <ol className="after-pay" data-testid="offer-after-pay">
-                <li>Pay securely with UPI, card or netbanking.</li>
+                <li>Pay securely with {product.currency === 'INR' ? 'UPI, card or netbanking' : 'your card'}.</li>
                 <li>Your license key shows on screen{data.emailEnabled ? ' and comes by email' : ''}.</li>
                 <li>Download DocGen, enter the key and start — about 2 minutes.</li>
               </ol>
@@ -884,8 +890,9 @@ export default function OfferPage() {
                 </div>
               </CheckoutForm>
               <p className="secure-note center">
-                <Icon name="lock" size={14} /> Secure payment by Razorpay · UPI, cards, netbanking
+                <Icon name="lock" size={14} /> Secure payment by Razorpay · {payMethods(product.currency)}
               </p>
+              <CountryPicker pricing={data.pricing} className="center" />
             </div>
           </div>
         </section>

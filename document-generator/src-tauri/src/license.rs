@@ -1,4 +1,4 @@
-//! Licensing: account sign-in, activation codes, 30-day trial.
+//! Licensing: account sign-in, activation codes, 15-day trial, then 3 free documents.
 //!
 //! * The server returns a license token `base64url(json).base64url(ed25519 signature)`.
 //!   It is verified offline with the public key built into the app, so editing the
@@ -7,6 +7,9 @@
 //! * The trial start is stored in the database *and* in a small file outside the
 //!   database; the earliest value wins, so restoring an old backup does not reset it.
 //! * The clock never moves backwards for licensing purposes (last seen time is kept).
+//! * After the trial an unlicensed copy may create FREE_DOCS_AFTER_TRIAL documents in total. The count only
+//!   grows (deleting a document does not give it back) and is kept in the database and in a second marker
+//!   file; the higher value wins.
 
 use crate::db::{kv_get_all, log_error, AppError, AppResult, Db};
 use crate::remote;
@@ -17,7 +20,9 @@ use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 
-pub const TRIAL_DAYS: i64 = 30;
+pub const TRIAL_DAYS: i64 = 15;
+/// Documents an unlicensed copy may create after the trial, in total, for good.
+pub const FREE_DOCS_AFTER_TRIAL: i64 = 3;
 const DAY_MS: i64 = 86_400_000;
 
 fn state_get(conn: &Connection, key: &str) -> Option<String> {
@@ -120,6 +125,47 @@ fn trial_start(conn: &Connection, data_dir: &Path, now: i64) -> AppResult<i64> {
     Ok(start)
 }
 
+fn usage_marker(data_dir: &Path) -> PathBuf {
+    data_dir.join(".docgen-usage")
+}
+
+/// Documents created after the trial (highest of the database value and the marker file).
+fn free_docs_used(conn: &Connection, data_dir: &Path) -> i64 {
+    let db_value: i64 = state_get(conn, "free_docs_used").and_then(|v| v.parse().ok()).unwrap_or(0);
+    let file_value: i64 = std::fs::read_to_string(usage_marker(data_dir)).ok().and_then(|v| v.trim().parse().ok()).unwrap_or(0);
+    db_value.max(file_value).max(0)
+}
+
+/// Shown when the free documents after the trial are used up.
+pub const FREE_LIMIT_REACHED: &str =
+    "Your 15-day trial has ended and the 3 free documents are used. To create more documents, log in with your account or enter a license (Settings → License & Account).";
+
+/// Shown when a license that was used here has ended or was suspended.
+pub const LICENSE_ENDED: &str = "Your DocGen license is not active. Renew it, log in with your account or enter a valid license to create documents.";
+
+/// Before creating a document: Ok(true) when it uses one of the free documents after the trial,
+/// Ok(false) when nothing is counted (licensed or in the trial), Err when none are left.
+pub fn check_new_document(conn: &Connection, data_dir: &Path) -> AppResult<bool> {
+    let st = status(conn, data_dir)?;
+    if st["licensed"].as_bool() == Some(true) || st["mode"] == "trial" {
+        return Ok(false);
+    }
+    if st["freeDocsLeft"].as_i64().unwrap_or(0) <= 0 {
+        return Err(AppError::new(if st["licenseProblem"].is_null() { FREE_LIMIT_REACHED } else { LICENSE_ENDED }));
+    }
+    Ok(true)
+}
+
+/// Count one free document (after it was saved). The count never goes down.
+pub fn record_free_document(conn: &Connection, data_dir: &Path) -> AppResult<()> {
+    let used = free_docs_used(conn, data_dir) + 1;
+    state_set(conn, "free_docs_used", &used.to_string())?;
+    if let Err(e) = std::fs::write(usage_marker(data_dir), used.to_string()) {
+        log_error("license", &format!("usage marker: {e}"));
+    }
+    Ok(())
+}
+
 /// Verify a server-signed license token for this device. Returns the payload.
 pub fn verify_token(token: &str, device: &str, public_key_b64: &str) -> Option<Value> {
     let key_bytes = base64::engine::general_purpose::STANDARD.decode(public_key_b64.trim()).ok()?;
@@ -181,6 +227,15 @@ pub fn status(conn: &Connection, data_dir: &Path) -> AppResult<Value> {
     } else {
         "expired"
     };
+    let free_used = free_docs_used(conn, data_dir);
+    // A license that ended or was suspended needs renewing; the free documents are for copies never licensed here.
+    let free_left = if mode != "expired" {
+        FREE_DOCS_AFTER_TRIAL
+    } else if license_problem.is_null() {
+        (FREE_DOCS_AFTER_TRIAL - free_used).max(0)
+    } else {
+        0
+    };
     let register_url = if settings.portal_url.is_empty() { String::new() } else { format!("{}/register", settings.portal_url) };
     Ok(json!({
         "mode": mode,
@@ -189,6 +244,9 @@ pub fn status(conn: &Connection, data_dir: &Path) -> AppResult<Value> {
         "trialStartedAt": chrono::DateTime::from_timestamp_millis(start).map(|d| d.to_rfc3339()),
         "trialEndsAt": chrono::DateTime::from_timestamp_millis(trial_ends).map(|d| d.to_rfc3339()),
         "trialDaysLeft": trial_days_left,
+        "freeDocsLimit": FREE_DOCS_AFTER_TRIAL,
+        "freeDocsUsed": free_used,
+        "freeDocsLeft": free_left,
         "license": license,
         "licenseProblem": license_problem,
         "deviceId": device,
@@ -262,7 +320,7 @@ pub fn normalise_code(input: &str) -> Option<String> {
 // Tauri commands
 // ---------------------------------------------------------------------------
 
-fn data_dir(db: &Db) -> PathBuf {
+pub fn data_dir(db: &Db) -> PathBuf {
     db.path.parent().map(Path::to_path_buf).unwrap_or_else(|| PathBuf::from("."))
 }
 
@@ -421,7 +479,7 @@ mod tests {
         let conn = crate::db::open_connection(&dir.path().join("a.sqlite")).unwrap();
         let s1 = status(&conn, dir.path()).unwrap();
         assert_eq!(s1["mode"], "trial");
-        assert_eq!(s1["trialDaysLeft"], 30);
+        assert_eq!(s1["trialDaysLeft"], 15);
         // Pretend the trial started 40 days ago in the marker file only (DB freshly restored).
         let old = system_now_ms() - 40 * DAY_MS;
         std::fs::write(dir.path().join(".docgen-install"), old.to_string()).unwrap();
@@ -435,8 +493,30 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let conn = crate::db::open_connection(&dir.path().join("a.sqlite")).unwrap();
         status(&conn, dir.path()).unwrap();
-        let future = system_now_ms() + 31 * DAY_MS;
+        let future = system_now_ms() + 16 * DAY_MS;
         state_set(&conn, "last_seen_ms", &future.to_string()).unwrap();
         assert_eq!(status(&conn, dir.path()).unwrap()["mode"], "expired");
+    }
+
+    #[test]
+    fn three_free_documents_after_the_trial_for_good() {
+        let dir = tempfile::tempdir().unwrap();
+        let conn = crate::db::open_connection(&dir.path().join("a.sqlite")).unwrap();
+        assert_eq!(check_new_document(&conn, dir.path()).unwrap(), false, "trial: nothing counted");
+        let old = system_now_ms() - 16 * DAY_MS;
+        std::fs::write(dir.path().join(".docgen-install"), old.to_string()).unwrap();
+        for _ in 0..3 {
+            assert!(check_new_document(&conn, dir.path()).unwrap());
+            record_free_document(&conn, dir.path()).unwrap();
+        }
+        assert!(check_new_document(&conn, dir.path()).is_err(), "fourth document refused");
+        assert_eq!(status(&conn, dir.path()).unwrap()["freeDocsLeft"], 0);
+        // A restored database does not give the documents back: the marker file keeps the count.
+        state_del(&conn, "free_docs_used").unwrap();
+        assert!(check_new_document(&conn, dir.path()).is_err());
+        // Nor does removing the marker while the database still has it.
+        state_set(&conn, "free_docs_used", "3").unwrap();
+        std::fs::remove_file(dir.path().join(".docgen-usage")).unwrap();
+        assert!(check_new_document(&conn, dir.path()).is_err());
     }
 }

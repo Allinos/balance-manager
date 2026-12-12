@@ -112,7 +112,7 @@ Use this where you prefer to confirm facts only.
 
 Sooner or later a background-check agency will email asking you to verify a certificate. Keep a register (or a folder) of every HR letter you issue, with the reference number. Then verification takes a minute: check the reference, confirm the dates and title, and reply. Never confirm details for a certificate you cannot find in your records.
 
-Doing this well is easier with a consistent format and numbering for all HR letters. Our list of [HR documents every small business needs](/articles/hr-documents-every-small-business-needs) covers the full set, from [offer letters](/articles/how-to-write-an-offer-letter) to exit paperwork. DocGen's desktop app has ready formats for experience, relieving and other HR letters in its Order Documents library ([see DocGen](/)).
+Doing this well is easier with a consistent format and numbering for all HR letters. Our list of [HR documents every small business needs](/articles/hr-documents-every-small-business-needs) covers the full set, from [offer letters](/articles/how-to-write-an-offer-letter) to exit paperwork. DocGen's desktop app has ready formats for experience, relieving and other HR letters in its Other Documents library ([see DocGen](/)).
 
 ## Frequently asked questions
 

@@ -1,5 +1,5 @@
 /**
- * One Order Document on A4 paper: letterhead, reference and date, recipient, subject, body, signature and — per
+ * One Other Document on A4 paper: letterhead, reference and date, recipient, subject, body, signature and — per
  * layout — the acceptance slip (letters), the title band (certificates), To/From table (memos) or the parties,
  * signatures and witnesses (agreements). Screen and print use the same markup (print.css / orderdocs.css).
  */

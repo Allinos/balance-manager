@@ -16,6 +16,7 @@ import * as supportAndTerms from './migrations/005_support_and_terms.js';
 import * as referrals from './migrations/006_referrals.js';
 import * as partners from './migrations/007_partners.js';
 import * as appData from './migrations/008_app_data.js';
+import * as webTrialCountryPrices from './migrations/009_web_trial_and_country_prices.js';
 
 /** Ordered migrations. Append new ones; never edit an applied migration. */
 const MIGRATIONS = {
@@ -24,6 +25,7 @@ const MIGRATIONS = {
   '006_referrals': referrals,
   '007_partners': partners,
   '008_app_data': appData,
+  '009_web_trial_and_country_prices': webTrialCountryPrices,
 };
 
 class InlineMigrationSource {

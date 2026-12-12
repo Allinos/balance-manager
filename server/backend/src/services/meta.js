@@ -11,6 +11,7 @@ import crypto from 'node:crypto';
 import { config } from '../config.js';
 import { parseJson } from '../db.js';
 import { getSiteConfig } from './common.js';
+import { minorUnits } from './pricing.js';
 
 /** A Pixel ID as stored in Admin → Website (digits only). */
 export const validPixelId = (id) => /^\d{8,20}$/.test(String(id || ''));
@@ -77,7 +78,7 @@ export function purchaseEvent({ payment, client, plan }) {
     user_data: Object.fromEntries(Object.entries(userData).filter(([, v]) => v)),
     custom_data: {
       currency: payment.currency || 'INR',
-      value: Number(payment.amount_paise || 0) / 100,
+      value: Number(payment.amount_paise || 0) / minorUnits(payment.currency),
       content_type: 'product',
       content_ids: [String(plan?.code || payment.plan_id)],
       content_name: plan?.name || 'DocGen',

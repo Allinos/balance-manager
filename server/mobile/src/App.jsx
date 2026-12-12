@@ -8,7 +8,8 @@ import { saveSettings as persistSettings } from '@desktop/services/settingsServi
 import { enabledModules } from '@desktop/config/partyModules.js';
 import Icon from './components/Icon.jsx';
 import { UiProvider, go, useRoute } from './components/ui.jsx';
-import { refresh, status } from './lib/license.js';
+import { refresh, refreshTrial, status, trialStatus, spendTrialDocument } from './lib/license.js';
+import { setNewDocumentGate } from './engine/api.js';
 import { AppCtx, loadData } from './data.jsx';
 import Activation, { Locked } from './screens/Activation.jsx';
 import Setup from './screens/Setup.jsx';
@@ -24,6 +25,8 @@ import Reports from './screens/Reports.jsx';
 import { AccountGate, Welcome, nativeAccount } from './screens/Android.jsx';
 import { native, reportScreen } from './lib/native.js';
 import { setFreePlan } from './lib/plan.js';
+import { setDialCode } from './lib/notify.js';
+import { dialCodeOf } from '@desktop/config/countries.js';
 
 const TABS = [
   ['/', 'Dashboard', 'home'],
@@ -96,11 +99,18 @@ function Shell() {
     if (android) nativeAccount().then(setAccount);
   }, [android]);
 
-  const reload = useCallback(async () => {
-    const next = await status();
+  // keepOpen: the last free document was just saved — show it; the app asks for a license on the next new document.
+  const reload = useCallback(async ({ keepOpen = false } = {}) => {
+    let next = await status();
+    // Browser without a license: the account's free trial, when one was started here (not in the Android app).
+    if (!android && next.state === 'none') {
+      const trial = await trialStatus();
+      if (trial) next = { ...next, ...trial };
+      if (keepOpen && next.state === 'trial-ended') next = { ...next, state: 'trial-free' };
+    }
     setLic(next);
     return next;
-  }, []);
+  }, [android]);
   const reloadData = useCallback(async () => {
     try {
       const d = await loadData();
@@ -116,6 +126,15 @@ function Shell() {
   const check = useCallback(
     async (force = false) => {
       const current = await status();
+      if (!android && current.state === 'none') {
+        // Web app trial: pick up documents used on another browser (at most daily unless asked).
+        const trial = await trialStatus();
+        if (trial && (force || trial.trial.needsCheck) && navigator.onLine !== false) {
+          await refreshTrial();
+          return reload();
+        }
+        return current;
+      }
       if (current.state === 'none' || (!force && !current.needsCheck) || navigator.onLine === false) return current;
       try {
         const next = await refresh();
@@ -126,7 +145,7 @@ function Shell() {
         return current;
       }
     },
-    [],
+    [android, reload],
   );
 
   useEffect(() => {
@@ -143,9 +162,27 @@ function Shell() {
   const setCompany = useCallback((company) => setData((d) => ({ ...d, company })), []);
   const setDocSettings = useCallback((docSettings) => setData((d) => ({ ...d, docSettings })), []);
 
+  // Web app trial: before a new document is saved, use one of the free documents once the 15 days are over.
+  const trialing = !android && (lic?.state === 'trial' || lic?.state === 'trial-free');
+  setNewDocumentGate(
+    trialing
+      ? async () => {
+          try {
+            await spendTrialDocument();
+          } catch (e) {
+            reload();
+            throw e;
+          }
+          reload({ keepOpen: true });
+        }
+      : null,
+  );
+
   // Android app without an active license: the free plan (every feature, limited counts, ads).
   const free = android && !!lic && lic.state !== 'active';
   setFreePlan(free);
+  // WhatsApp / SMS numbers without a country code get the company country's (India: 91).
+  setDialCode(dialCodeOf(data?.company));
   const appLic = useMemo(() => (free ? { ...lic, state: 'free', account } : android && lic ? { ...lic, account } : lic), [free, android, lic, account]);
   useEffect(() => {
     if (android && lic && data) reportScreen(path, free);
@@ -184,8 +221,8 @@ function Shell() {
       />
     );
   } else if (free) body = null;
-  else if (lic.state === 'none') body = <Activation onDone={reload} message={lic.message} />;
-  else if (lic.state !== 'active') body = <Locked />;
+  else if (lic.state === 'none' || lic.state === 'trial-ended') body = <Activation onDone={reload} message={lic.trial ? '' : lic.message} trial={lic.trial} />;
+  else if (lic.state !== 'active' && !trialing) body = <Locked />;
   if (body === null || body === undefined) {
     if (!data.settings.setupComplete && !data.company?.name) body = <Setup />;
     else

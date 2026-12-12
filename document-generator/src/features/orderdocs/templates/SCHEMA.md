@@ -1,4 +1,4 @@
-# Order Documents — template format
+# Other Documents — template format
 
 Each file in this folder (`hr.js`, `business.js`, …) has a **default export: an array of templates**.
 `index.js` joins them. A template turns a few form fields into a finished, printable document

@@ -50,7 +50,7 @@ const device = (n = 1) => ({ deviceId: `test-device-${n}-abcdef`, deviceName: `P
 before(async () => {
   knex = process.env.TEST_DATABASE_URL ? createKnex({ databaseUrl: process.env.TEST_DATABASE_URL }) : createKnex({ databaseUrl: '', sqliteFile: path.join(dataDir, 'test.sqlite') });
   if (process.env.TEST_DATABASE_URL) {
-    for (const t of ['app_data_uploads', 'support_messages', 'support_requests', 'plan_prices', 'audit_log', 'app_config', 'usage_stats', 'ads', 'devices', 'licenses', 'payments', 'clients', 'plans', 'admins', 'knex_migrations', 'knex_migrations_lock']) {
+    for (const t of ['country_prices', 'app_data_uploads', 'support_messages', 'support_requests', 'plan_prices', 'audit_log', 'app_config', 'usage_stats', 'ads', 'devices', 'licenses', 'payments', 'clients', 'plans', 'admins', 'knex_migrations', 'knex_migrations_lock']) {
       await knex.schema.dropTableIfExists(t);
     }
   }
@@ -502,5 +502,130 @@ describe('search engines', () => {
     assert.ok(!head.includes('</script><script>'), 'JSON-LD cannot end its element');
     const noindex = withHead('<head></head>', { title: 'T', canonical: 'https://reynrel.in/x', noindex: true });
     assert.ok(noindex.includes('noindex') && !noindex.includes('rel="canonical"'));
+  });
+});
+
+describe('web app trial (15 days, then 3 documents for good)', () => {
+  const web = { deviceId: 'm-webtrial-device-0001', deviceName: 'Browser', platform: 'web', appVersion: '2.5.1', deviceKind: 'mobile' };
+  let token;
+  test('a trial needs a real account', async () => {
+    const bad = await api('POST', '/api/app/trial/start', { body: { email: 'nobody@example.com', password: 'x', ...web } });
+    assert.equal(bad.status, 401);
+  });
+
+  test('start returns a signed trial token that is never a license', async () => {
+    await api('POST', '/api/portal/auth/register', { body: { name: 'Trial Person', email: 'trial@example.com', password: 'secret-pass-1' } });
+    const r = await api('POST', '/api/app/trial/start', { body: { email: 'trial@example.com', password: 'secret-pass-1', ...web } });
+    assert.equal(r.status, 200);
+    token = r.body.token;
+    const p = verifyToken(token);
+    assert.equal(p.typ, 'trial');
+    assert.equal(p.status, 'trial');
+    assert.equal(p.days, 15);
+    assert.equal(p.freeDocsLimit, 3);
+    assert.equal(p.did, web.deviceId);
+    assert.equal(Math.round((Date.parse(p.endsAt) - Date.parse(p.startedAt)) / 86400000), 15);
+    // Not accepted where a license is expected.
+    const refresh = await api('POST', '/api/app/license/refresh', { body: { token, deviceId: web.deviceId } });
+    assert.equal(refresh.status, 401);
+  });
+
+  test('during the trial documents are not counted; after it 3 are allowed in total', async () => {
+    const during = await api('POST', '/api/app/trial/document', { body: { token, deviceId: web.deviceId } });
+    assert.equal(during.status, 200);
+    assert.equal(verifyToken(during.body.token).freeDocsUsed, 0);
+    // The trial started 16 days ago.
+    await knex('clients').where({ email: 'trial@example.com' }).update({ web_trial_started_at: new Date(Date.now() - 16 * 86400000).toISOString() });
+    for (let i = 1; i <= 3; i += 1) {
+      const r = await api('POST', '/api/app/trial/document', { body: { token, deviceId: web.deviceId } });
+      assert.equal(r.status, 200);
+      assert.equal(verifyToken(r.body.token).freeDocsUsed, i);
+    }
+    const fourth = await api('POST', '/api/app/trial/document', { body: { token, deviceId: web.deviceId } });
+    assert.equal(fourth.status, 403);
+    assert.equal(fourth.body.error.code, 'FREE_LIMIT');
+    // Starting again (another browser) does not restart the trial or the count.
+    const again = await api('POST', '/api/app/trial/start', { body: { email: 'trial@example.com', password: 'secret-pass-1', ...web, deviceId: 'm-webtrial-device-0002' } });
+    const p = verifyToken(again.body.token);
+    assert.equal(p.freeDocsUsed, 3);
+    assert.ok(Date.parse(p.endsAt) < Date.now());
+  });
+
+  test('a forged or foreign token is refused', async () => {
+    const r = await api('POST', '/api/app/trial/document', { body: { token, deviceId: 'm-someone-else-0001' } });
+    assert.equal(r.status, 401);
+  });
+});
+
+describe('prices by country', () => {
+  const site = async (headers = {}, q = '') => {
+    const res = await fetch(`${base}/api/portal/site${q}`, { headers });
+    return res.json();
+  };
+  const docgen = (s) => s.products.find((p) => p.code === 'DOCGEN');
+
+  test('India and unknown countries see INR; detected countries see their own currency', async () => {
+    const india = await site();
+    assert.equal(india.pricing.country, 'IN');
+    assert.equal(docgen(india).currency, 'INR');
+    assert.equal(india.countryPrices, undefined, 'the full price table is not sent');
+    assert.ok(india.pricing.countries.some((c) => c.code === 'US' && c.currency === 'USD'));
+
+    const enUs = await site({ 'Accept-Language': 'en-US,en;q=0.9' });
+    assert.equal(docgen(enUs).currency, 'INR', 'the browser language alone does not change the currency');
+    const us = await site({ 'CF-IPCountry': 'US' });
+    assert.equal(us.pricing.country, 'US');
+    assert.equal(docgen(us).currency, 'USD');
+    assert.deepEqual(docgen(us).prices.map((p) => p.price), [29, 49, 99]);
+    assert.deepEqual(docgen(us).prices.map((p) => p.inrPrice), [1250, 2250, 4999]);
+
+    const ca = await site({ 'CloudFront-Viewer-Country': 'CA' });
+    assert.equal(docgen(ca).currency, 'CAD');
+    const asked = await site({}, '?country=AU');
+    assert.equal(docgen(asked).currency, 'AUD', 'the website may ask for the device’s country');
+    const chosen = await site({ Cookie: 'dg_country=GB', 'CF-IPCountry': 'CA' });
+    assert.equal(docgen(chosen).currency, 'GBP', 'the visitor’s own choice wins');
+    const om = await site({ Cookie: 'dg_country=OM' });
+    assert.equal(docgen(om).prices[0].price, 10, 'three-decimal currencies');
+    const jp = await site({ Cookie: 'dg_country=JP' });
+    assert.equal(jp.pricing.country, 'IN');
+    assert.equal(docgen(jp).currency, 'INR', 'a country without prices pays INR');
+  });
+
+  test('checkout charges the country price and keeps the INR value for reports', async () => {
+    const token = (await api('POST', '/api/portal/auth/login', { body: { email: 'asha@example.com', password: 'secret-pass-1' } })).body.token;
+    const plan = (await api('GET', '/api/portal/plans')).body.plans.find((p) => p.code === 'DOCGEN');
+    const co = await api('POST', '/api/portal/checkout', { token, body: { acceptTerms: true, planId: plan.id, priceId: plan.prices[1].id, provider: 'mock', country: 'US' } });
+    assert.equal(co.status, 201);
+    const row = await knex('payments').where({ id: co.body.payment.id }).first();
+    assert.equal(row.currency, 'USD');
+    assert.equal(Number(row.amount_paise), 4900);
+    assert.equal(Number(row.inr_paise), 225000);
+    const inr = await api('POST', '/api/portal/checkout', { token, body: { acceptTerms: true, planId: plan.id, priceId: plan.prices[0].id, provider: 'mock', country: 'IN' } });
+    const r2 = await knex('payments').where({ id: inr.body.payment.id }).first();
+    assert.equal(r2.currency, 'INR');
+    assert.equal(Number(r2.amount_paise), 125000);
+    assert.equal(Number(r2.inr_paise), 125000);
+  });
+
+  test('admin edits prices by country; incomplete countries are refused', async () => {
+    const t = (await api('POST', '/api/admin/auth/login', { body: { email: 'owner@test.local', password: 'owner-password-1' } })).body.token;
+    const plan = (await api('GET', '/api/admin/plans', { token: t })).body.plans.find((p) => p.code === 'DOCGEN');
+    const cur = await api('GET', `/api/admin/plans/${plan.id}/country-prices`, { token: t });
+    assert.equal(cur.status, 200);
+    assert.equal(cur.body.prices.length, 3);
+    const us = cur.body.countries.find((c) => c.country === 'US');
+    assert.equal(us.amounts[cur.body.prices[0].id], 29);
+    const ids = cur.body.prices.map((p) => p.id);
+    const missing = await api('PUT', `/api/admin/plans/${plan.id}/country-prices`, { token: t, body: { countries: [{ country: 'JP', currency: 'USD', amounts: { [ids[0]]: 20 } }] } });
+    assert.equal(missing.status, 400);
+    const india = await api('PUT', `/api/admin/plans/${plan.id}/country-prices`, { token: t, body: { countries: [{ country: 'IN', currency: 'USD', amounts: Object.fromEntries(ids.map((id) => [id, 1])) }] } });
+    assert.equal(india.status, 400);
+    const countries = [...cur.body.countries.map(({ country, currency, isActive, amounts }) => ({ country, currency, isActive, amounts })), { country: 'JP', currency: 'USD', amounts: Object.fromEntries(ids.map((id, i) => [id, 25 + i * 20])) }];
+    const ok = await api('PUT', `/api/admin/plans/${plan.id}/country-prices`, { token: t, body: { countries } });
+    assert.equal(ok.status, 200);
+    assert.ok(ok.body.countries.some((c) => c.country === 'JP'));
+    const jp = await (await fetch(`${base}/api/portal/site`, { headers: { Cookie: 'dg_country=JP' } })).json();
+    assert.deepEqual(docgen(jp).prices.map((p) => p.price), [25, 45, 65]);
   });
 });

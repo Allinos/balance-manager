@@ -53,20 +53,24 @@ export const STANDARD_TAX_RATE = { AED: '5', SAR: '15', GBP: '20', EUR: '20', SG
 /** The tax choice that suits a currency when nothing has been picked yet. */
 export const defaultTaxChoice = (currency) => (currency === 'INR' ? 'GST' : 'VAT');
 
+/** India's GST slabs for new setups (GST 2.0, from 22 September 2025: 5 %, 18 % and 40 %; 0.25 % and 3 % stay in the selector). */
+export const GST_SLABS = ['0', '5', '18', '40'];
+
 /**
  * Settings saved for a setup tax choice. GST keeps the GST rate list; other taxes get 0% plus
  * the given standard rate. The default template suits the tax: Professional for GST, Modern otherwise.
  */
-export function taxSettingsFor(choiceId, { name = '', rate = '' } = {}) {
+export function taxSettingsFor(choiceId, { name = '', rate = '', rates = [] } = {}) {
   const choice = TAX_CHOICES.find((c) => c.id === choiceId) || TAX_CHOICES[0];
-  if (choice.system === 'GST') return { taxSystem: 'GST', taxLabel: 'GST', taxRates: DEFAULT_SETTINGS.taxRates, defaultTaxRate: DEFAULT_SETTINGS.defaultTaxRate, showHsn: true, documentStyle: 'tally-pro' };
+  if (choice.system === 'GST') return { taxSystem: 'GST', taxLabel: 'GST', taxRates: GST_SLABS, defaultTaxRate: DEFAULT_SETTINGS.defaultTaxRate, showHsn: true, documentStyle: 'tally-pro' };
   if (choice.system === 'NONE') return { taxSystem: 'NONE', showHsn: false, documentStyle: 'modern' };
   const r = String(rate).trim();
   const valid = /^\d+(\.\d+)?$/.test(r) && Number(r) > 0;
   return {
     taxSystem: 'VAT',
     taxLabel: (choice.id === 'OTHER' ? name : choice.name).trim() || 'Tax',
-    taxRates: valid ? ['0', r] : ['0'],
+    // The country's zero / reduced / standard rates, plus the standard rate typed in setup.
+    taxRates: [...new Set(['0', ...rates.filter((x) => /^\d+(\.\d+)?$/.test(String(x))).map(String), ...(valid ? [r] : [])])].sort((a, b) => Number(a) - Number(b)),
     defaultTaxRate: valid ? r : '0',
     showHsn: false,
     documentStyle: 'modern',
@@ -98,7 +102,7 @@ export const DEFAULT_SETTINGS = {
   defaultPaymentTerms: 'Payment due within 15 days of invoice date.',
   dateFormat: 'DD-MM-YYYY',
   fiscalYearStartMonth: 4,
-  visibleDocTypes: DEFAULT_VISIBLE_TYPES,
+  visibleDocTypes: DEFAULT_VISIBLE_TYPES, // the business's four main types (see BUSINESS_TYPES)
   dashboardTypes: [], // empty = the business type's first 8 document types
   showShippingAddress: false, // new invoices start with the Shipping address switch off (config/shipping.js)
   documentCopies: 1, // 1–4 copies when printing / downloading
@@ -107,7 +111,7 @@ export const DEFAULT_SETTINGS = {
   customersModule: false, // Customers screen (config/partyModules.js); off until switched on
   vendorsModule: false, // Vendors screen
   ledgerModule: false, // Payment & Ledger (services/billPayment.js): payments on bills, balances and the ledger
-  orderDocsModule: false, // Advanced Order Documents (features/orderdocs): letters, certificates, notices and agreements
+  orderDocsModule: false, // Other Documents (features/orderdocs): letters, certificates, notices and agreements
   units: DEFAULT_UNITS,
   qrContent: 'UPI', // 'UPI' | 'DOCUMENT' | 'CONTACT' | 'CUSTOM'
   qrCustomText: '',

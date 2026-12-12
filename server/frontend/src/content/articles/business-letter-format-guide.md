@@ -140,7 +140,7 @@ For style references, the [Purdue Online Writing Lab](https://owl.purdue.edu) ha
 
 ## Building a letter library
 
-A small business ends up sending the same kinds of letters again and again: price revisions, order confirmations, payment reminders, NOCs, authorisation letters, HR letters. Saving each one as a template in the format above saves time and keeps your correspondence consistent. Our list of [business letters every company needs](/articles/business-letters-every-company-needs) is a good place to start, and for overdue accounts see [how to write a payment reminder](/articles/how-to-write-a-payment-reminder). DocGen's desktop app has an Order Documents library with nearly 100 ready business and HR letter formats ([see DocGen](/)).
+A small business ends up sending the same kinds of letters again and again: price revisions, order confirmations, payment reminders, NOCs, authorisation letters, HR letters. Saving each one as a template in the format above saves time and keeps your correspondence consistent. Our list of [business letters every company needs](/articles/business-letters-every-company-needs) is a good place to start, and for overdue accounts see [how to write a payment reminder](/articles/how-to-write-a-payment-reminder). DocGen's desktop app has an Other Documents library with nearly 100 ready business and HR letter formats ([see DocGen](/)).
 
 ## Frequently asked questions
 

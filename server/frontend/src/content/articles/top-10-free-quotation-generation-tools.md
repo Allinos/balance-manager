@@ -30,7 +30,7 @@ Every tool on this list lets you create a quotation or estimate from saved items
 | PandaDoc | Free eSign plan | Web, mobile | No (proposal tool) | No |
 | Google Docs / Sheets | Free templates | Web, mobile | No | Limited |
 | Canva | Free plan | Web, desktop, mobile | No | No |
-| DocGen | Free Android plan; 30-day desktop trial | Windows, macOS, Linux, Android | Yes | Yes |
+| DocGen | Free Android plan; 15-day desktop trial | Windows, macOS, Linux, Android | Yes | Yes |
 
 ## 1. Zoho Invoice
 
@@ -100,7 +100,7 @@ Every tool on this list lets you create a quotation or estimate from saved items
 [DocGen](/) is offline document software from reynrel.in. The desktop app (Windows, macOS, Linux) creates quotations, estimates and proforma invoices alongside invoices, challans and orders, using saved customers and products and ten templates with your logo and signature. Each quotation has its own switch to show or hide bank details. The Android app "DocGen" on Google Play has a free plan with every feature for a limited number of documents (with small ads).
 
 - **Good for:** businesses that want quotes and the invoices that follow in one offline tool, including GST, VAT or sales-tax modes.
-- **Watch out for:** the desktop app is a 30-day trial, then a paid license, so it is not free forever on a computer; there is no client portal for online acceptance and no e-signature.
+- **Watch out for:** the desktop app is a 15-day trial, then a paid license, so it is not free forever on a computer; there is no client portal for online acceptance and no e-signature.
 
 [Download DocGen](/free-download) to try the desktop version.
 

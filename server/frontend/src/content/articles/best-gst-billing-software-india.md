@@ -32,7 +32,7 @@ Each product here:
 | Swipe | Web, Android, iOS | Free plan | No | Quick WhatsApp billing |
 | Refrens | Web, mobile | Free plan (yearly cap) | No | Freelancers and agencies |
 | Khatabook (ledger app) | Android, iOS | Free app; check site for paid features | Check vendor | Credit ledgers more than invoices |
-| DocGen | Windows, macOS, Linux, Android, mobile web | 30-day desktop trial; free Android plan | Yes | Offline invoices plus quotes, challans, notes |
+| DocGen | Windows, macOS, Linux, Android, mobile web | 15-day desktop trial; free Android plan | Yes | Offline invoices plus quotes, challans, notes |
 
 ## The options in detail
 
@@ -99,7 +99,7 @@ What it does for GST: checks the GSTIN format and fills in the state, chooses CG
 - **Pros:** fully offline; data never uploaded; pay once for 1, 2 or 5 years, no monthly fee; quick to learn.
 - **Cons:** billing software, not full accounting (no bank reconciliation or GST return filing); it records an e-way bill number but does not generate e-invoice IRNs, so businesses inside the e-invoicing mandate need a separate e-invoice route; fewer integrations than cloud suites.
 
-[Try DocGen free for 30 days](/free-download).
+[Try DocGen free for 15 days](/free-download).
 
 ## Questions to settle before you buy
 

@@ -28,7 +28,7 @@ export function dashboardTypes(settings) {
   const business = BUSINESS_TYPES.find((b) => b.id === settings.businessType) || BUSINESS_TYPES[0];
   const preferred = settings.visibleDocTypes?.length ? settings.visibleDocTypes : business.types;
   const cards = DOCUMENT_TYPES.filter((t) => preferred.includes(t.id));
-  // Android app: the simple Retail Bill (no GST) comes first, one tap from Home.
+  // Android app: the simple Non-Tax Bill (no tax columns) comes first, one tap from Home.
   if (native() && !preferred.includes('RETAIL_BILL')) return [TYPE_MAP.RETAIL_BILL, ...cards].slice(0, DEFAULT_CARDS);
   return cards.slice(0, DEFAULT_CARDS);
 }
@@ -125,6 +125,15 @@ export function LicenseChip() {
       <button className="license-chip" onClick={() => go('/settings/plan')} data-testid="free-chip">
         <Icon name="crown" size={14} />
         Free plan · Upgrade
+      </button>
+    );
+  }
+  if (lic?.trial) {
+    const t = lic.trial;
+    return (
+      <button className={`license-chip ${lic.state === 'trial' && t.daysLeft > 3 ? '' : 'warn'}`} onClick={() => go('/settings/license')} data-testid="trial-chip">
+        <Icon name="shield" size={14} />
+        {lic.state === 'trial' ? `Free trial · ${t.daysLeft} ${t.daysLeft === 1 ? 'day' : 'days'} left` : `Trial ended · ${t.freeDocsLeft} free ${t.freeDocsLeft === 1 ? 'doc' : 'docs'} left`}
       </button>
     );
   }

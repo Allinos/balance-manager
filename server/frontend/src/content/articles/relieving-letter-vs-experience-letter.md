@@ -119,7 +119,7 @@ For every exit, keep in the employee file:
 - Clearance checklist.
 - Full-and-final settlement working and payment proof.
 
-That file answers almost every verification call you will get later. If you are setting up your HR paperwork from scratch, our list of [HR documents every small business needs](/articles/hr-documents-every-small-business-needs) is a good checklist, and the hiring side starts with a clear [offer letter](/articles/how-to-write-an-offer-letter). DocGen's desktop app has relieving and experience letter formats in its Order Documents library ([learn more](/)).
+That file answers almost every verification call you will get later. If you are setting up your HR paperwork from scratch, our list of [HR documents every small business needs](/articles/hr-documents-every-small-business-needs) is a good checklist, and the hiring side starts with a clear [offer letter](/articles/how-to-write-an-offer-letter). DocGen's desktop app has relieving and experience letter formats in its Other Documents library ([learn more](/)).
 
 ## Frequently asked questions
 

@@ -32,7 +32,7 @@ I have helped a fair number of shops, workshops and agencies switch from handwri
 | Refrens | Free plan (yearly document cap) | Web, mobile | India and others | No |
 | Swipe | Free plan | Web, Android, iOS | India | No |
 | Google Sheets templates | Free | Web, mobile | Any | Limited |
-| DocGen | Free Android plan; 30-day desktop trial | Windows, macOS, Linux, Android | India, plus VAT and sales-tax modes | Yes |
+| DocGen | Free Android plan; 15-day desktop trial | Windows, macOS, Linux, Android | India, plus VAT and sales-tax modes | Yes |
 
 ## The ten tools
 
@@ -92,7 +92,7 @@ I have helped a fair number of shops, workshops and agencies switch from handwri
 
 ### 10. DocGen
 
-[DocGen](/) creates GST/VAT invoices, quotations, proforma invoices, challans, credit and debit notes, receipts and more. The Android app on Google Play has a free plan with every feature for 20 documents, 20 payments and 20 customers and vendors, with small, occasional ads. The desktop app for Windows, macOS and Linux has a 30-day trial, then a pay-once license for 1, 2 or 5 years. Data stays on your device and it works offline.
+[DocGen](/) creates GST/VAT invoices, quotations, proforma invoices, challans, credit and debit notes, receipts and more. The Android app on Google Play has a free plan with every feature for 20 documents, 20 payments and 20 customers and vendors, with small, occasional ads. The desktop app for Windows, macOS and Linux has a 15-day trial, then a pay-once license for 1, 2 or 5 years. Data stays on your device and it works offline.
 
 **Pros:** offline; GST worked out (CGST/SGST or IGST, HSN summary, amount in words); UPI QR code on invoices; ledger with WhatsApp/SMS reminders; Bluetooth thermal receipts on Android. **Cons:** the free Android plan is small, intended to try the app properly; no online payment gateway or bank feeds; desktop is not free after the trial.
 

@@ -269,6 +269,26 @@ The browser (and the apps) can never create a license, choose an amount or exten
 
 More admins: `npm run create-admin -- other@example.com 'long password' admin` (roles: owner, admin, support).
 
+## Prices per country
+
+Every price of a product has its INR amount; a country can also have its own amount in its own currency
+(Admin → Products & pricing → **By country**; the default product starts with suggested prices for the US, Canada,
+the UK, the EU, the Gulf, Australia, New Zealand, Singapore, Malaysia and South Africa). A country needs an amount
+for every duration, otherwise it pays INR. India and countries without prices always pay INR.
+
+- **Which country.** The visitor's own choice on the website ("Prices for: …" next to the prices, kept in the
+  `dg_country` cookie), else the country a CDN in front of the server reports (`CF-IPCountry`,
+  `CloudFront-Viewer-Country`, `X-Vercel-IP-Country`, `X-Country-Code`), else India. The browser language is not used
+  (many visitors in India use `en-US`); on the first visit the website checks the device's time zone instead and
+  switches when it clearly points to a priced country ([`frontend/src/components/CountryPicker.jsx`](frontend/src/components/CountryPicker.jsx)).
+- **What is charged.** The browser only says which country it was shown; the server looks the amount up again
+  ([`backend/src/services/pricing.js`](backend/src/services/pricing.js)) and creates the Razorpay order in that
+  currency. `payments.amount_paise` holds the amount in the currency's minor unit (cents, pence; fils/baisa for
+  OMR, BHD, KWD), `payments.inr_paise` the INR price, which revenue totals, reports and partner commissions use.
+- **Razorpay.** Payments in other currencies need **International Payments** enabled in the Razorpay dashboard
+  (Account & Settings); UPI and netbanking are for INR only, so the website says "international cards" for other
+  currencies.
+
 ## Production deployment
 
 1. MySQL 8 database (utf8mb4):

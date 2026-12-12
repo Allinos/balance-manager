@@ -504,7 +504,7 @@ try {
   check((await fetch(`${base}/privacy-policy`, { redirect: 'manual' })).headers.get('location').endsWith('/privacy'), '/privacy-policy (Play Console address) redirects to the Privacy Policy');
   // Free Download page before anything is uploaded: "coming soon", also without JavaScript.
   await nj2.goto(`${base}/free-download`);
-  check((await nj2.getByTestId('free-download-soon').count()) === 1 && (await nj2.locator('h1').innerText()).includes('free for 30 days') && (await nj2.getByTestId('free-download-notify').getAttribute('href')) === '/support',
+  check((await nj2.getByTestId('free-download-soon').count()) === 1 && (await nj2.locator('h1').innerText()).includes('free for 15 days') && (await nj2.getByTestId('free-download-notify').getAttribute('href')) === '/support',
     '/free-download without a trial upload: "coming soon — leave your email or phone in Help & Support"');
   await noJs2.close();
   // With JavaScript: /articles (search, categories), an article, and the footer link to Free Download.
@@ -993,10 +993,10 @@ try {
   check((await meeraDownloads()) === 'windows macos linux mobile', 'macOS and the mobile app offered again');
 
   // Free trial: a separate public installer for /free-download — the licensed installers stay private.
-  const trialExe = path.join(dataDir, 'DocGen_Trial_30-days_x64-setup.exe');
+  const trialExe = path.join(dataDir, 'DocGen_Trial_15-days_x64-setup.exe');
   fs.writeFileSync(trialExe, Buffer.alloc(3000, 3));
   await page.getByTestId('upload-trial-windows').setInputFiles(trialExe);
-  await page.getByTestId('admin-trial-windows').getByText('DocGen_Trial_30-days_x64-setup.exe').waitFor();
+  await page.getByTestId('admin-trial-windows').getByText('DocGen_Trial_15-days_x64-setup.exe').waitFor();
   check((await page.getByTestId('admin-download-trial').textContent()).includes('On the website'), 'admin uploads the Windows free trial in Downloads → Free trial');
   await shot('11b-downloads-trial');
   {
@@ -1005,9 +1005,9 @@ try {
     const v = await visitor.newPage();
     await v.goto(`${base}/free-download`);
     await v.getByTestId('free-tile-windows').waitFor();
-    check((await v.getByTestId('free-download-soon').count()) === 0 && (await v.getByTestId('free-tile-windows').textContent()).includes('DocGen_Trial_30-days_x64-setup.exe'), 'the trial appears on /free-download at once');
+    check((await v.getByTestId('free-download-soon').count()) === 0 && (await v.getByTestId('free-tile-windows').textContent()).includes('DocGen_Trial_15-days_x64-setup.exe'), 'the trial appears on /free-download at once');
     const [trialDl] = await Promise.all([v.waitForEvent('download'), v.getByTestId('free-download-windows').click()]);
-    check(trialDl.suggestedFilename() === 'DocGen_Trial_30-days_x64-setup.exe', 'anyone can download the free trial (no sign-in)');
+    check(trialDl.suggestedFilename() === 'DocGen_Trial_15-days_x64-setup.exe', 'anyone can download the free trial (no sign-in)');
     check((await fetch(`${base}/api/free-download/macos`)).status === 404 && (await (await fetch(`${base}/api/free-download`)).json()).files.map((f) => f.platform).join() === 'windows',
       'only the trial is public: the licensed macOS installer is not offered on /free-download');
     await visitor.close();

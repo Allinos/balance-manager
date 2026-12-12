@@ -1,6 +1,6 @@
 /**
  * Activation choices, used at the end of setup, in the activation popup after
- * the 30-day period, and in Settings → License & Account:
+ * the 15-day trial, and in Settings → License & Account:
  *
  *   [ Login Using Your Account ]   OR   [ I Have a License ]
  *                          Skip                               (setup only)

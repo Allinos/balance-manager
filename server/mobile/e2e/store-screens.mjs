@@ -108,8 +108,9 @@ try {
   await shot('01-welcome');
   await page.getByTestId('welcome-explore').click();
   await page.getByTestId('setup').waitFor();
+  await page.getByTestId('setup-next').click(); // country: India
   await page.getByTestId('company-name').fill('Sharma Electricals');
-  for (let i = 0; i < 3; i += 1) await page.getByTestId('setup-next').click();
+  await page.getByTestId('setup-next').click();
   await page.getByTestId('setup-save').click();
   await page.getByTestId('dashboard').waitFor();
   await page.goto(`${base}/app/#/settings/parties`);

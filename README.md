@@ -11,10 +11,13 @@ small businesses, by [reynrel.in](https://reynrel.in).
 | DocGen for Android (Play Store app: free plan, Firebase accounts, PIN, SMS, WhatsApp, AdMob) | [`android-app/`](android-app/) | Flutter (runs DocGen Mobile offline inside) |
 
 - **Desktop**: GST / VAT invoices (Tally-style and other templates) for 30 countries, quotations, orders, challans,
-  notes, receipts, work orders; **Order Documents** — 97 HR letters, business letters, notices and agreements on your letterhead; Dashboard with document counts; Document Manager with uploaded
-  files; 30 days to try, then account login or license; works fully offline.
-- **Server**: customer accounts, products with a price per duration (1, 2, 5 years …), Razorpay payments
-  verified on the server, license keys with start and expiry date, computer and phone limits enforced
+  notes, receipts, work orders; **Other Documents** — 97 HR letters, business letters, notices and agreements on your letterhead; Dashboard with document counts; Document Manager with uploaded
+  files; 15 days to try, then 3 more free documents in total (deleting one does not give it back), then account
+  login or license; a short first start (country → business → template); works fully offline.
+- **Server**: customer accounts, products with a price per duration (1, 2, 5 years …) and **prices per country in
+  local currencies** (USD, CAD, GBP, EUR, AED … — India and unlisted countries pay INR; Admin → Products & pricing →
+  By country), Razorpay payments verified on the server (amount always looked up on the server; reports and
+  partner commissions in INR), the web app's free trial (15 days, then 3 documents, kept per account), license keys with start and expiry date, computer and phone limits enforced
   by the server, remote app configuration and ads, admin API, audit log.
 - **Website**: product page with one pricing card per plan, Help & Support (send a request), Contact Us,
   Terms & Conditions, Privacy Policy, Shipping Policy, Cancellation & Refunds; checkout asks the buyer to
@@ -29,7 +32,7 @@ small businesses, by [reynrel.in](https://reynrel.in).
 - **DocGen for Android** ([`android-app/`](android-app/README.md)): the Flutter app for the Play Store. No license needed
   to start: a free plan with every feature for 20 documents, 20 payments and 20 customers & vendors (with small,
   rare ads); a free account (name, business, mobile and a 6-digit PIN, no password) in Firebase; PIN lock; SMS
-  alerts through the phone; WhatsApp payment reminders; a Retail Bill without GST; a Reports tab. Upgrading
+  alerts through the phone; WhatsApp payment reminders; a Non-Tax Bill (no tax columns); a Reports tab. Upgrading
   removes the limits and ads; the data stays on the phone. Ledger with Given / Received and reminders by WhatsApp /
   SMS, Bluetooth thermal receipts (58 / 80 mm). Built in GitHub Actions (APK + AAB).
 

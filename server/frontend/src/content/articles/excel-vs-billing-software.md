@@ -102,7 +102,7 @@ Move to billing software when any of these is true:
 
 ## Choosing what to switch to
 
-Free and low-cost options range from cloud tools like Zoho Invoice to offline apps. If you like Excel because it is offline and the file is yours, an offline billing tool keeps those benefits. [DocGen](/), for example, runs on Windows, macOS and Linux without internet, stores data on your own computer, and exports CSV lists and a GST sales register, so the spreadsheet does not disappear; it just stops being where invoices are made. It has a 30-day trial; whether it fits depends on your needs, and it is billing software rather than full accounting.
+Free and low-cost options range from cloud tools like Zoho Invoice to offline apps. If you like Excel because it is offline and the file is yours, an offline billing tool keeps those benefits. [DocGen](/), for example, runs on Windows, macOS and Linux without internet, stores data on your own computer, and exports CSV lists and a GST sales register, so the spreadsheet does not disappear; it just stops being where invoices are made. It has a 15-day trial; whether it fits depends on your needs, and it is billing software rather than full accounting.
 
 Read [top 10 free invoice software for small business](/articles/top-10-free-invoice-software-for-small-business) for alternatives and [how to choose billing software](/articles/how-to-choose-billing-software) for a checklist.
 

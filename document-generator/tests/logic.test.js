@@ -186,7 +186,10 @@ test('setup tax choice: GST, VAT, sales tax, own name, no tax', async () => {
   assert.equal(defaultTaxChoice('INR'), 'GST');
   assert.equal(defaultTaxChoice('AED'), 'VAT');
   const gst = taxSettingsFor('GST');
-  assert.deepEqual([gst.taxSystem, gst.showHsn, gst.documentStyle, gst.taxRates], ['GST', true, 'tally-pro', DEFAULT_SETTINGS.taxRates]);
+  assert.deepEqual([gst.taxSystem, gst.showHsn, gst.documentStyle, gst.taxRates], ['GST', true, 'tally-pro', ['0', '5', '18', '40']]);
+  // A country's own rate list (UK: 0 / 5 / 20 %), sorted, with the standard rate typed in setup.
+  assert.deepEqual(taxSettingsFor('VAT', { rate: '20', rates: ['0', '5', '20'] }).taxRates, ['0', '5', '20']);
+  assert.deepEqual(taxSettingsFor('OTHER', { name: 'MwSt.', rate: '19', rates: ['7'] }).taxRates, ['0', '7', '19']);
   const vat = taxSettingsFor('VAT', { rate: '5' });
   assert.deepEqual([vat.taxSystem, vat.taxLabel, vat.taxRates, vat.defaultTaxRate, vat.showHsn, vat.documentStyle], ['VAT', 'VAT', ['0', '5'], '5', false, 'modern']);
   assert.equal(taxLabelFor({ ...DEFAULT_SETTINGS, ...vat }), 'VAT');
@@ -573,4 +576,26 @@ test('ledger entries without a bill: Given / Received count in the balance; paym
   assert.equal(toFixed(sums.get(5), 2), '900.00', 'list balances count the entries too');
   assert.ok(ENTRY_REASONS.customer.got.find((r) => r.id === 'payment').pay === 'customer', 'Payment received is a real receipt');
   assert.ok(ENTRY_REASONS.vendor.gave.find((r) => r.id === 'payment').pay === 'vendor', 'Payment made is a real voucher');
+});
+
+test('countries: calling codes for WhatsApp / SMS, rate lists, four main document types', async () => {
+  const { intlPhone, dialCodeOf, COUNTRY_BY_CODE, POPULAR_COUNTRIES } = await import('../src/config/countries.js');
+  const { mainDocTypes, typesForNew, BUSINESS_TYPES, SETUP_BUSINESS_TYPES } = await import('../src/config/documentTypes.js');
+  assert.equal(intlPhone('98450 12345', '91'), '919845012345');
+  assert.equal(intlPhone('+91 98450 12345', '91'), '919845012345');
+  assert.equal(intlPhone('050 123 4567', dialCodeOf({ country: 'United Arab Emirates' })), '971501234567');
+  assert.equal(intlPhone('(416) 555-0199', dialCodeOf({ country: 'Canada' })), '14165550199');
+  assert.equal(intlPhone('020 7946 0958', '44'), '442079460958');
+  assert.equal(intlPhone('12', '91'), '');
+  assert.equal(dialCodeOf({}), '91', 'India by default');
+  assert.deepEqual(COUNTRY_BY_CODE.IN.rates, ['0', '5', '18', '40']);
+  assert.deepEqual(COUNTRY_BY_CODE.GB.rates, ['0', '5', '20']);
+  assert.ok(COUNTRY_BY_CODE.DE.rates.includes('7') && COUNTRY_BY_CODE.DE.rate === '19');
+  assert.equal(POPULAR_COUNTRIES[0].code, 'IN');
+  assert.equal(SETUP_BUSINESS_TYPES.length, 4);
+  assert.ok(BUSINESS_TYPES.every((b) => b.types.length === 4), 'every business type brings four document types');
+  assert.deepEqual(mainDocTypes({ businessType: 'services' }), ['SERVICE_INVOICE', 'QUOTATION', 'WORK_ORDER', 'PAYMENT_RECEIPT']);
+  assert.equal(mainDocTypes({ visibleDocTypes: ['TAX_INVOICE', 'QUOTATION', 'PROFORMA_INVOICE', 'SALES_ORDER', 'DELIVERY_CHALLAN'] }).length, 4, 'older copies with more types: four first');
+  assert.ok(typesForNew({ taxSystem: 'GST' }).some((t) => t.id === 'BILL_OF_SUPPLY'));
+  assert.ok(!typesForNew({ taxSystem: 'VAT' }).some((t) => t.id === 'BILL_OF_SUPPLY'), 'no Bill of Supply outside GST');
 });

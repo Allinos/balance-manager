@@ -133,7 +133,7 @@ Note what it does: names the person, the exact task, the account, and an end dat
 
 ## Templates and tools
 
-Word or Google Docs templates on your letterhead are a perfectly good starting point. If you would rather fill in a short form and get a finished letter on letterhead, the [DocGen](/) desktop app has an "Order Documents" library of business and HR letters, agreements and notices alongside its invoices and quotations; it works offline on Windows, macOS and Linux.
+Word or Google Docs templates on your letterhead are a perfectly good starting point. If you would rather fill in a short form and get a finished letter on letterhead, the [DocGen](/) desktop app has an "Other Documents" library of business and HR letters, agreements and notices alongside its invoices and quotations; it works offline on Windows, macOS and Linux.
 
 ## Frequently asked questions
 

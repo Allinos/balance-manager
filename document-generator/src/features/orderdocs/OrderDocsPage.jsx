@@ -1,5 +1,5 @@
 /**
- * /orderdocs — Order Documents (Advanced Order Documents feature): the template library by category with search,
+ * /orderdocs — Other Documents (Other Documents feature): the template library by category with search,
  * and the documents already made (search, open, duplicate, delete / restore).
  */
 
@@ -223,7 +223,7 @@ export default function OrderDocsPage({ query }) {
   if (!orderDocsOn(settings)) {
     return (
       <div className="page narrow" data-testid="orderdocs-off">
-        <PageHeader title="Order Documents" subtitle="Switch on Advanced Order Documents to use the library." />
+        <PageHeader title="Other Documents" subtitle="Switch on Other Documents to use the library." />
         <div className="card card-pad">
           <PartyModuleSwitches />
         </div>
@@ -233,8 +233,8 @@ export default function OrderDocsPage({ query }) {
   return (
     <div className="page" data-testid="orderdocs">
       <PageHeader
-        title="Order Documents"
-        subtitle={`${TEMPLATES.length} ready-made letters, certificates, notices and agreements, printed on your letterhead.`}
+        title="Other Documents"
+        subtitle={`Other Business-Related Documents · ${TEMPLATES.length} ready-made letters, certificates, notices and agreements, printed on your letterhead.`}
         actions={
           <div className="segmented" role="tablist">
             <button role="tab" aria-selected={tab === 'library'} className={tab === 'library' ? 'active' : ''} onClick={() => setTab('library')} data-testid="od-tab-library">

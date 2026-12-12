@@ -710,7 +710,11 @@ pub fn document_save(db: State<'_, Db>, payload: Value) -> AppResult<Value> {
         return Err(AppError::new("A document can have at most 2000 items."));
     }
 
+    let dir = crate::license::data_dir(&db);
+    // Free documents after the trial: ledger entries and sample data are not counted.
+    let counted = get_id(doc).is_none() && doc_type != "LEDGER_ENTRY" && !doc.get("is_demo").map(|v| v.as_i64().unwrap_or(0) != 0 || v.as_bool() == Some(true)).unwrap_or(false);
     db.with(|c| {
+        let free = if counted { crate::license::check_new_document(c, &dir)? } else { false };
         let tx = c.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let id = get_id(doc);
         let mut data = doc.clone();
@@ -773,6 +777,9 @@ pub fn document_save(db: State<'_, Db>, payload: Value) -> AppResult<Value> {
             upsert(&tx, "tax_breakdowns", None, &row, TAX_COLUMNS, false)?;
         }
         tx.commit()?;
+        if free {
+            crate::license::record_free_document(c, &dir)?;
+        }
         Ok(json!({ "id": doc_id, "document_number": number }))
     })
 }
@@ -1624,7 +1631,9 @@ pub fn order_doc_save(db: State<'_, Db>, doc: Value) -> AppResult<Value> {
             return Err(AppError::new(format!("The {} is too long.", key.replace('_', " "))));
         }
     }
+    let dir = crate::license::data_dir(&db);
     db.with(|c| {
+        let free = if get_id(&data).is_none() { crate::license::check_new_document(c, &dir)? } else { false };
         if get_id(&data).is_none() && str_field(&data, "ref_no").trim().is_empty() {
             let date = str_field(&data, "letter_date");
             let year = if date.len() >= 4 { date[..4].to_string() } else { now()[..4].to_string() };
@@ -1637,6 +1646,9 @@ pub fn order_doc_save(db: State<'_, Db>, doc: Value) -> AppResult<Value> {
             data.insert("ref_no".into(), Value::String(format!("REF/{year}/{:04}", count + 1)));
         }
         let id = upsert(c, "order_documents", get_id(&data), &data, ORDER_DOC_COLUMNS, true)?;
+        if free {
+            crate::license::record_free_document(c, &dir)?;
+        }
         query_one(c, "SELECT * FROM order_documents WHERE id = ?1", &[SqlValue::Integer(id)])?
             .ok_or_else(|| AppError::new("The document could not be saved."))
     })

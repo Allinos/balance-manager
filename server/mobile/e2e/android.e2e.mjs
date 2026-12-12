@@ -207,16 +207,17 @@ try {
   await shot(a.page, '02-create-account');
   await a.page.getByTestId('account-create').click();
   await a.page.getByTestId('setup').waitFor();
+  await a.page.getByTestId('setup-next').click(); // country: India
   const created = (await calls(a.page, 'account.create'))[0]?.args;
   check(created?.name === 'Ravi Kumar' && created.business === 'Ravi Traders' && created.pin === '123456', 'account created by the Android app (Firebase) with name, business, mobile and a 6-digit PIN');
   check((await a.page.getByTestId('company-name').inputValue()) === 'Ravi Traders', 'setup starts with the business name of the account');
-  for (let i = 0; i < 3; i += 1) await a.page.getByTestId('setup-next').click();
+  await a.page.getByTestId('setup-next').click();
   await a.page.getByTestId('setup-save').click();
   await a.page.getByTestId('dashboard').waitFor();
   const tabs = await a.page.locator('.tabbar button').evaluateAll((els) => els.map((e) => e.dataset.testid));
   check(tabs[0] === 'tab-home' && tabs.at(-1) === 'tab-reports', `Home is the first tab and opens first; Reports is the rightmost tab (${tabs.join(', ')})`);
   check(await a.page.getByTestId('free-chip').isVisible(), 'Home shows "Free plan · Upgrade"');
-  check((await a.page.getByTestId('type-cards').locator('.type-card').first().textContent()).includes('Retail Bill'), 'Home: Retail Bill is the first card');
+  check((await a.page.getByTestId('type-cards').locator('.type-card').first().textContent()).includes('Non-Tax Bill'), 'Home: Retail Bill is the first card');
   check((await a.page.getByTestId('install-banner').count()) === 0, 'no "Install app" banner inside the Android app');
   check(
     await a.page.evaluate(() => document.documentElement.classList.contains('docgen-native') && getComputedStyle(document.querySelector('.app-header')).paddingTop === '6px'),
@@ -231,9 +232,10 @@ try {
   await b.page.goto(`${base}/app/`);
   await b.page.getByTestId('welcome-explore').click();
   await b.page.getByTestId('setup').waitFor();
+  await b.page.getByTestId('setup-next').click(); // country: India
   check(true, 'Explore first: straight to setup, no account needed');
   await b.page.getByTestId('company-name').fill('Explorer Stores');
-  for (let i = 0; i < 3; i += 1) await b.page.getByTestId('setup-next').click();
+  await b.page.getByTestId('setup-next').click();
   await b.page.getByTestId('setup-save').click();
   await b.page.getByTestId('dashboard').waitFor();
   await b.page.getByTestId('create-RETAIL_BILL').click();
@@ -264,6 +266,7 @@ try {
   await shot(l.page, '02b-login');
   await l.page.getByTestId('login-submit').click();
   await l.page.getByTestId('setup').waitFor();
+  await l.page.getByTestId('setup-next').click(); // country: India
   check((await l.page.getByTestId('company-name').inputValue()) === 'Meena Stores', 'Log in with mobile number + PIN: the account comes back (business name in setup)');
   await l.context.close();
 
@@ -285,7 +288,7 @@ try {
   await a.page.getByTestId('create-RETAIL_BILL').click();
   await a.page.getByTestId('editor').waitFor();
   await a.page.waitForFunction(() => document.querySelector('[data-testid=doc-number]')?.placeholder === 'RB-00001');
-  check(true, 'Retail Bill numbered RB-00001');
+  check(true, 'Non-Tax Bill numbered RB-00001');
   await a.page.getByTestId('party-name').fill('Walk-in Meena');
   await a.page.getByTestId('party-phone').fill('98765 43210');
   await a.page.getByTestId('item-name-0').fill('Basmati Rice 5kg');
@@ -303,7 +306,7 @@ try {
   await a.page.getByTestId('share-doc').waitFor();
   await a.page.waitForFunction(() => JSON.parse(sessionStorage.getItem('__calls') || '[]').some((c) => c.name === 'sms.send'));
   const sms = (await calls(a.page, 'sms.send'))[0].args;
-  check(sms.phone === '919876543210' && sms.text.includes('Retail Bill RB-00001') && sms.text.includes('Balance due: ₹300') && sms.text.endsWith('- Ravi Traders'), `SMS alert sent through the phone: "${sms.text}"`);
+  check(sms.phone === '919876543210' && sms.text.includes('Non-Tax Bill RB-00001') && sms.text.includes('Balance due: ₹300') && sms.text.endsWith('- Ravi Traders'), `SMS alert sent through the phone: "${sms.text}"`);
   check((await calls(a.page, 'event')).some((c) => c.args.name === 'doc_saved'), 'a saved bill is reported (rare full-screen ad for free users)');
   check((await a.page.locator('.doc-retail').count()) > 0, 'retail bill printed in the Retail template');
   check(!(await a.page.locator('.doc').first().textContent()).includes('GSTIN'), 'no GST details on the retail bill');

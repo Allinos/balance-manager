@@ -1,5 +1,6 @@
 /** Audit log, aggregated usage counters and remote app configuration. */
 
+import { seedCountryPrices } from './pricing.js';
 import { isMysql, nowIso, parseJson } from '../db.js';
 
 export async function audit(knex, { actorType, actorId = null, action, entity = '', entityId = null, details = {}, ip = '' }) {
@@ -97,6 +98,7 @@ export async function seedDefaults(knex) {
   await knex('plan_prices').insert(
     DEFAULT_PRICES.map(([days, paise], i) => ({ plan_id: plan.id, duration_days: days, price_paise: paise, sort_order: i, created_at: ts, updated_at: ts })),
   );
+  await seedCountryPrices(knex); // the suggested prices in other countries' currencies
 }
 
 /** Default price list of the product: [days, paise] (Admin → Products & pricing). */

@@ -181,9 +181,129 @@ function durationLabelFor(days) {
   return `${days} days`;
 }
 
+/**
+ * Prices by country: a visitor from a listed country sees and pays these amounts in its currency; India and every
+ * other country pay the INR prices above. A country needs an amount for every duration.
+ */
+function CountryPrices({ product, onClose }) {
+  const toast = useToast();
+  const { data, loading, error: loadError } = useLoad(() => adminApi.get(`/plans/${product.id}/country-prices`), [product.id]);
+  const [rows, setRows] = useState(null);
+  const [error, setError] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const list = rows ?? (data?.countries || []).map((c) => ({ ...c, key: c.country }));
+  const prices = data?.prices || [];
+  const names = data?.countryNames || {};
+  const change = (i, patch) => setRows(list.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const add = () => setRows([...list, { key: Math.random(), country: '', currency: 'USD', isActive: true, amounts: {} }]);
+  const save = async () => {
+    setError(null);
+    setSaving(true);
+    try {
+      const body = {
+        countries: list.map((r) => ({
+          country: r.country,
+          currency: r.currency,
+          isActive: r.isActive,
+          amounts: Object.fromEntries(prices.map((p) => [p.id, Number(r.amounts?.[p.id]) || 0])),
+        })),
+      };
+      await adminApi.put(`/plans/${product.id}/country-prices`, body);
+      toast('Prices by country saved. Visitors from these countries see them now.');
+      onClose(true);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setSaving(false);
+    }
+  };
+  const countryOptions = [{ value: '', label: 'Choose…' }, ...Object.entries(names).filter(([c]) => c !== 'IN').map(([value, label]) => ({ value, label: `${label} (${value})` }))];
+  return (
+    <Modal title={`${product.name} — prices by country`} onClose={() => onClose(false)} wide>
+      <div className="form" data-testid="country-prices">
+        <p className="muted small" style={{ margin: 0 }}>
+          Visitors see the prices of their country (from their choice on the website, the country your CDN reports, or their browser language) and pay in that currency.
+          India and countries not listed here pay the INR prices. Payments in other currencies need international payments turned on in your Razorpay account.
+          Reports and partner commissions always use the INR price.
+        </p>
+        <ErrorText error={loadError || error} />
+        {loading ? (
+          <Spinner />
+        ) : (
+          <div style={{ overflowX: 'auto' }}>
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Country</th>
+                  <th>Currency</th>
+                  {prices.map((p) => (
+                    <th key={p.id}>
+                      {p.label}
+                      <div className="muted small">{money(p.inr, 'INR')}</div>
+                    </th>
+                  ))}
+                  <th>On</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((r, i) => (
+                  <tr key={r.key}>
+                    <td>
+                      <Select value={r.country} onChange={(v) => change(i, { country: v })} options={countryOptions} data-testid={`cp-country-${i}`} />
+                    </td>
+                    <td>
+                      <Select value={r.currency} onChange={(v) => change(i, { currency: v })} options={data.currencies} style={{ minWidth: 86 }} data-testid={`cp-currency-${i}`} />
+                    </td>
+                    {prices.map((p) => (
+                      <td key={p.id}>
+                        <Input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={r.amounts?.[p.id] ?? ''}
+                          onChange={(v) => change(i, { amounts: { ...r.amounts, [p.id]: v } })}
+                          style={{ width: 96 }}
+                          data-testid={`cp-amount-${i}-${p.durationDays}`}
+                        />
+                      </td>
+                    ))}
+                    <td>
+                      <Check checked={r.isActive} onChange={(v) => change(i, { isActive: v })} label="" />
+                    </td>
+                    <td className="right">
+                      <button type="button" className="btn btn-sm" onClick={() => setRows(list.filter((_, j) => j !== i))}>
+                        Remove
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <div className="row between">
+          <button type="button" className="btn" onClick={add} data-testid="cp-add">
+            Add country
+          </button>
+          <div className="row">
+            <button type="button" className="btn" onClick={() => onClose(false)}>
+              Cancel
+            </button>
+            <button type="button" className="btn btn-primary" onClick={save} disabled={saving || loading} data-testid="cp-save">
+              {saving ? 'Saving…' : 'Save prices'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 export default function AdminProducts() {
   const { data, loading, error, reload } = useLoad(() => adminApi.get('/plans'), []);
   const [editing, setEditing] = useState(null);
+  const [byCountry, setByCountry] = useState(null);
   const products = data?.plans || [];
   const live = products.filter((p) => p.isActive && p.isPublic);
   return (
@@ -238,6 +358,11 @@ export default function AdminProducts() {
                       <button className="btn btn-sm" onClick={() => setEditing(p)} data-testid={`edit-product-${p.code}`}>
                         Edit
                       </button>
+                      {p.id && (
+                        <button className="btn btn-sm" style={{ marginLeft: 6 }} onClick={() => setByCountry(p)} data-testid={`country-prices-${p.code}`}>
+                          By country
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -246,6 +371,7 @@ export default function AdminProducts() {
           </div>
         </>
       )}
+      {byCountry && <CountryPrices product={byCountry} onClose={() => setByCountry(null)} />}
       {editing && (
         <ProductForm
           product={editing}

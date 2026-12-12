@@ -1,7 +1,7 @@
 /** Document pieces shared by several screens. */
 
 import { useMemo, useState } from 'react';
-import { BUSINESS_TYPES, DOCUMENT_TYPES, getType, statusesFor, statusLabel } from '@desktop/config/documentTypes.js';
+import { DOCUMENT_TYPES, MAIN_TYPE_COUNT, getType, mainDocTypes, statusesFor, statusLabel, typesForNew } from '@desktop/config/documentTypes.js';
 import { pricesVisible } from '@desktop/config/defaults.js';
 import { newDocument, renderPayload, setDocumentStatus } from '@desktop/services/documentService.js';
 import { pickImage } from '@desktop/services/settingsService.js';
@@ -12,13 +12,14 @@ import { formatDate } from '@desktop/utils/dates.js';
 import Icon from './Icon.jsx';
 import { Sheet, StatusBadge, go, useUi } from './ui.jsx';
 import { useApp } from '../data.jsx';
+import { native } from '../lib/native.js';
 
 /** Card titles (plural), as on the desktop dashboard. */
 export const PLURAL = {
   TAX_INVOICE: 'Invoices', SERVICE_INVOICE: 'Service Invoices', QUOTATION: 'Quotations', REVERSE_QUOTATION: 'Reverse Quotations',
   ESTIMATE: 'Estimates', PROFORMA_INVOICE: 'Proforma Invoices', SALES_ORDER: 'Sales Orders', DELIVERY_CHALLAN: 'Delivery Challans', PROOF_OF_DELIVERY: 'Proofs of Delivery',
   PURCHASE_ORDER: 'Purchase Orders', GOODS_RECEIPT: 'Goods Receipts', PURCHASE_INVOICE: 'Purchase Bills', CREDIT_NOTE: 'Credit Notes',
-  DEBIT_NOTE: 'Debit Notes', BILL_OF_SUPPLY: 'Bills of Supply', RETAIL_BILL: 'Retail Bills', PAYMENT_RECEIPT: 'Receipts', PAYMENT_VOUCHER: 'Payment Vouchers',
+  DEBIT_NOTE: 'Debit Notes', BILL_OF_SUPPLY: 'Bills of Supply', RETAIL_BILL: 'Non-Tax Bills', PAYMENT_RECEIPT: 'Receipts', PAYMENT_VOUCHER: 'Payment Vouchers',
   WORK_ORDER: 'Work Orders', JOB_COMPLETION: 'Job Completions',
 };
 
@@ -126,13 +127,15 @@ export function StatusSheet({ doc, onClose, onChanged }) {
   );
 }
 
-/** Choose the type of a new document: the business's usual types first, then all others. */
+/** Choose the type of a new document: the business's four main types first, all others under "More document types". */
 export function NewDocumentSheet({ onClose }) {
   const { settings } = useApp();
-  const business = BUSINESS_TYPES.find((b) => b.id === settings.businessType);
-  const preferred = new Set(settings.visibleDocTypes || business?.types || []);
-  const first = DOCUMENT_TYPES.filter((t) => preferred.has(t.id));
-  const rest = DOCUMENT_TYPES.filter((t) => !preferred.has(t.id));
+  const [more, setMore] = useState(false);
+  let main = mainDocTypes(settings);
+  // Android app: the simple Non-Tax Bill is always one of the main types (as on Home).
+  if (native() && !main.includes('RETAIL_BILL')) main = ['RETAIL_BILL', ...main].slice(0, MAIN_TYPE_COUNT);
+  const first = main.map((id) => DOCUMENT_TYPES.find((t) => t.id === id));
+  const rest = typesForNew(settings).filter((t) => !main.includes(t.id));
   const card = (t) => (
     <button
       key={t.id}
@@ -151,12 +154,19 @@ export function NewDocumentSheet({ onClose }) {
   return (
     <Sheet title="Create a new document" onClose={onClose} testId="new-document">
       <div className="type-grid">{first.map(card)}</div>
-      {rest.length > 0 && (
-        <>
-          <div className="section-label">More document types</div>
-          <div className="type-grid">{rest.map(card)}</div>
-        </>
-      )}
+      {rest.length > 0 &&
+        (more ? (
+          <>
+            <div className="section-label">More document types</div>
+            <div className="type-grid" data-testid="more-doc-types">
+              {rest.map(card)}
+            </div>
+          </>
+        ) : (
+          <button className="btn btn-block" onClick={() => setMore(true)} data-testid="show-more-doc-types">
+            <Icon name="plus" size={18} /> More document types ({rest.length})
+          </button>
+        ))}
     </Sheet>
   );
 }

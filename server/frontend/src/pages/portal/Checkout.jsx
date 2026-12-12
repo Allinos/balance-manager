@@ -13,6 +13,7 @@ import { CopyButton, ErrorText, Field, Input, Spinner, useLoad } from '../../com
 import { TERMS_REQUIRED, TermsCheck, usePayment } from '../../components/Payment.jsx';
 import { DownloadCard } from '../../components/Downloads.jsx';
 import Icon from '../../components/Icons.jsx';
+import CountryPicker, { payMethods, useCountrySite } from '../../components/CountryPicker.jsx';
 import { SiteFooter, SiteHeader, useAuth } from '../../App.jsx';
 import { licenseLength } from './ProductPage.jsx';
 import { PriceTiles } from './Services.jsx';
@@ -35,7 +36,7 @@ function Steps({ step }) {
   );
 }
 
-function OrderSummary({ product, price }) {
+function OrderSummary({ product, price, pricing }) {
   return (
     <aside className="card order-card" data-testid="order-summary">
       <h3 style={{ margin: 0 }}>Order summary</h3>
@@ -66,8 +67,9 @@ function OrderSummary({ product, price }) {
         </li>
       </ul>
       <div className="secure-note">
-        <Icon name="lock" size={14} /> Secure payment · UPI, cards, netbanking
+        <Icon name="lock" size={14} /> Secure payment · {payMethods(product.currency)}
       </div>
+      <CountryPicker pricing={pricing} className="small" />
     </aside>
   );
 }
@@ -158,10 +160,10 @@ export function CheckoutForm({ product, price, onPrice, priceTiles = true, onSte
       let started;
       let confirm;
       if (signedIn) {
-        started = await clientApi.post('/checkout', { planId: product.id, priceId: price.id ?? undefined, acceptTerms: true, tracking: pixelCookies(), refCode: getReferralCode() });
+        started = await clientApi.post('/checkout', { planId: product.id, priceId: price.id ?? undefined, acceptTerms: true, country: product.pricingCountry, tracking: pixelCookies(), refCode: getReferralCode() });
         confirm = (body) => clientApi.post(`/payments/${started.payment.id}/confirm`, body);
       } else {
-        started = await clientApi.post('/checkout/start', { ...form, planId: product.id, priceId: price.id ?? undefined, acceptTerms: true, attribution: getAttribution(), tracking: pixelCookies() });
+        started = await clientApi.post('/checkout/start', { ...form, planId: product.id, priceId: price.id ?? undefined, acceptTerms: true, country: product.pricingCountry, attribution: getAttribution(), tracking: pixelCookies() });
         confirm = (body) => clientApi.post('/checkout/confirm', { checkoutToken: started.checkoutToken, ...body });
       }
       onStep(1);
@@ -241,7 +243,8 @@ export function CheckoutForm({ product, price, onPrice, priceTiles = true, onSte
 export default function CheckoutPage() {
   const { client } = useAuth();
   const [params] = useSearchParams();
-  const { data, loading } = useLoad(() => clientApi.get('/site'), [], bootSite());
+  const { data: loaded, loading } = useLoad(() => clientApi.get('/site'), [], bootSite());
+  const data = useCountrySite(loaded);
   // Meta Pixel: the buyer sees the product and its price (once per visit of the page).
   useEffect(() => {
     const p = data?.products?.find((x) => x.id === Number(params.get('product'))) || data?.products?.[0];
@@ -285,7 +288,7 @@ export default function CheckoutPage() {
               </p>
               <CheckoutForm product={product} price={price} onPrice={setPriceId} onStep={setStep} autoFocus popularDays={data.popularDays} onSuccess={(r, form) => setResult({ ...r, email: form.email })} />
             </div>
-            <OrderSummary product={product} price={price} />
+            <OrderSummary product={product} price={price} pricing={data.pricing} />
           </div>
         )}
       </main>

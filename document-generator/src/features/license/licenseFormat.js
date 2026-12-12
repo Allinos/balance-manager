@@ -17,5 +17,6 @@ export function licenseSummary(license) {
     const d = license.trialDaysLeft;
     return { tone: d <= 7 ? 'warn' : 'info', text: `Trial · ${d} ${d === 1 ? 'day' : 'days'} left` };
   }
+  if (license.freeDocsLeft > 0) return { tone: 'warn', text: `Trial ended · ${license.freeDocsLeft} free ${license.freeDocsLeft === 1 ? 'document' : 'documents'} left` };
   return { tone: 'bad', text: 'Trial ended' };
 }

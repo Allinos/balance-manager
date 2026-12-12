@@ -232,7 +232,7 @@ export const DOCUMENT_TYPES = [
     defaults: { showBank: true },
   }),
   def({
-    id: 'BILL_OF_SUPPLY', label: 'Bill of Supply', short: 'Bill of Supply', prefix: 'BOS', title: 'BILL OF SUPPLY',
+    id: 'BILL_OF_SUPPLY', gstOnly: true, label: 'Bill of Supply', short: 'Bill of Supply', prefix: 'BOS', title: 'BILL OF SUPPLY',
     dateLabel: 'Bill Date', dueLabel: 'Due Date', dueSetting: 'dueDays', financial: true, icon: 'receipt',
     statuses: INVOICE_STATUSES,
     optional: ['paymentTerms', 'buyerOrderNo', 'dispatchedThrough', 'destination'],
@@ -244,7 +244,7 @@ export const DOCUMENT_TYPES = [
   }),
   def({
     // A simple counter bill for shops without GST: no tax columns, the Retail template, A5, UPI QR to pay at once.
-    id: 'RETAIL_BILL', label: 'Retail Bill (no GST)', short: 'Retail Bill', prefix: 'RB', title: 'BILL',
+    id: 'RETAIL_BILL', label: 'Non-Tax Bill', short: 'Non-Tax Bill', prefix: 'RB', title: 'BILL',
     dateLabel: 'Bill Date', financial: true, icon: 'cart', partyLabel: 'Customer',
     statuses: INVOICE_STATUSES,
     required: ['party_name', 'issue_date', 'items'],
@@ -320,33 +320,51 @@ export function statusesFor(typeId, current) {
   return current && !list.includes(current) ? [...list, current] : list;
 }
 
-/** Business types offered during setup; they decide which document types appear first. */
+/**
+ * Business types offered during setup. Each brings the FOUR document types it uses most: they come first when a
+ * new document is created (the others stay one click away under "More document types"). `setup: false` types are
+ * kept for copies set up earlier; `india`: offered only for India (Bill of Supply is an Indian GST document).
+ */
 export const BUSINESS_TYPES = [
   {
-    id: 'trading', label: 'Trading / Retail / Wholesale', icon: 'cart',
-    types: ['TAX_INVOICE', 'QUOTATION', 'PROFORMA_INVOICE', 'SALES_ORDER', 'DELIVERY_CHALLAN', 'PURCHASE_ORDER', 'GOODS_RECEIPT', 'PURCHASE_INVOICE', 'CREDIT_NOTE', 'PAYMENT_RECEIPT', 'PROOF_OF_DELIVERY'],
+    id: 'trading', label: 'Shop / Trading / Wholesale', icon: 'cart',
+    types: ['TAX_INVOICE', 'QUOTATION', 'DELIVERY_CHALLAN', 'PAYMENT_RECEIPT'],
+  },
+  {
+    id: 'services', label: 'Services / Repair / Freelance', icon: 'tool',
+    types: ['SERVICE_INVOICE', 'QUOTATION', 'WORK_ORDER', 'PAYMENT_RECEIPT'],
   },
   {
     id: 'manufacturing', label: 'Manufacturing', icon: 'building',
-    types: ['TAX_INVOICE', 'QUOTATION', 'SALES_ORDER', 'DELIVERY_CHALLAN', 'PURCHASE_ORDER', 'GOODS_RECEIPT', 'PURCHASE_INVOICE', 'WORK_ORDER', 'CREDIT_NOTE', 'PAYMENT_RECEIPT', 'PROOF_OF_DELIVERY'],
+    types: ['TAX_INVOICE', 'SALES_ORDER', 'PURCHASE_ORDER', 'DELIVERY_CHALLAN'],
   },
   {
-    id: 'services', label: 'Services / Repair / Maintenance', icon: 'tool',
-    types: ['SERVICE_INVOICE', 'QUOTATION', 'ESTIMATE', 'PROFORMA_INVOICE', 'WORK_ORDER', 'JOB_COMPLETION', 'PAYMENT_RECEIPT', 'CREDIT_NOTE', 'PURCHASE_INVOICE'],
+    id: 'construction', label: 'Contractor / Construction', icon: 'layers',
+    types: ['TAX_INVOICE', 'ESTIMATE', 'WORK_ORDER', 'PAYMENT_RECEIPT'],
   },
   {
-    id: 'construction', label: 'Construction / Contractor / Interiors', icon: 'layers',
-    types: ['TAX_INVOICE', 'ESTIMATE', 'QUOTATION', 'WORK_ORDER', 'JOB_COMPLETION', 'PURCHASE_ORDER', 'GOODS_RECEIPT', 'DELIVERY_CHALLAN', 'PURCHASE_INVOICE', 'PAYMENT_RECEIPT'],
+    id: 'freelancer', label: 'Freelancer / Agency / Consultant', icon: 'user', setup: false,
+    types: ['SERVICE_INVOICE', 'QUOTATION', 'PROFORMA_INVOICE', 'PAYMENT_RECEIPT'],
   },
   {
-    id: 'freelancer', label: 'Freelancer / Agency / Consultant', icon: 'user',
-    types: ['SERVICE_INVOICE', 'QUOTATION', 'ESTIMATE', 'PROFORMA_INVOICE', 'PAYMENT_RECEIPT', 'CREDIT_NOTE'],
-  },
-  {
-    id: 'composition', label: 'Composition dealer (Bill of Supply)', icon: 'receipt',
-    types: ['BILL_OF_SUPPLY', 'QUOTATION', 'DELIVERY_CHALLAN', 'PURCHASE_ORDER', 'PURCHASE_INVOICE', 'PAYMENT_RECEIPT'],
+    id: 'composition', label: 'Composition dealer (Bill of Supply)', icon: 'receipt', setup: false, india: true,
+    types: ['BILL_OF_SUPPLY', 'QUOTATION', 'DELIVERY_CHALLAN', 'PAYMENT_RECEIPT'],
   },
 ];
+/** The four business types shown in the first-start setup. */
+export const SETUP_BUSINESS_TYPES = BUSINESS_TYPES.filter((b) => b.setup !== false);
+/** How many document types come first when a new document is created. */
+export const MAIN_TYPE_COUNT = 4;
+
+/** Document types offered for new documents: the Bill of Supply only under India's GST. */
+export const typesForNew = (settings) => DOCUMENT_TYPES.filter((t) => !t.gstOnly || (settings?.taxSystem || 'GST') === 'GST');
+
+/** The document types to show first: the business's own (or the chosen ones), at most four. */
+export function mainDocTypes(settings) {
+  const business = BUSINESS_TYPES.find((b) => b.id === settings?.businessType) || BUSINESS_TYPES[0];
+  const chosen = settings?.visibleDocTypes?.length ? settings.visibleDocTypes : business.types;
+  return chosen.filter((id) => TYPE_MAP[id]).slice(0, MAIN_TYPE_COUNT);
+}
 
 export const DEFAULT_VISIBLE_TYPES = BUSINESS_TYPES[0].types;
 

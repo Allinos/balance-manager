@@ -112,6 +112,8 @@ try {
   check(await a.page.getByTestId('install-banner').isVisible(), 'Install banner while running in the browser');
 
   console.log('Activation and setup');
+  check((await a.page.getByTestId('mode-trial').getAttribute('aria-selected')) === 'true', 'the browser app opens on "Free trial" (15 days with an account)');
+  await a.page.getByTestId('mode-key').click();
   await a.page.getByTestId('license-key').fill('ZZZZ-ZZZZ-ZZZZ');
   await a.page.getByTestId('activate').click();
   await a.page.getByTestId('activation-error').waitFor();
@@ -121,7 +123,6 @@ try {
   await shot(a.page, '01-activation');
   await a.page.getByTestId('activate').click();
   await a.page.getByTestId('setup').waitFor();
-  check((await a.page.getByTestId('company-name').inputValue()) === 'Nair Traders', 'activated; business name taken from the account');
   await a.page.evaluate(() => {
     window.__opened = [];
     window.open = (url, target) => window.__opened.push([url, target]);
@@ -130,24 +131,37 @@ try {
   const opened = await a.page.evaluate(() => window.__opened);
   check(/youtube\.com\/watch\?v=qycjuev523o/.test(opened[0]?.[0]) && opened[0][1] === '_blank' && (await a.page.getByTestId('setup').count()) === 1,
     'setup: "Watch Configuration Tutorial" opens YouTube in a new tab; setup stays open');
-  await a.page.getByTestId('company-gstin').fill('27AAPFU0939F1ZV');
-  check((await a.page.getByTestId('company-state').textContent()).includes('Maharashtra'), 'GSTIN fills the state');
-  await a.page.getByTestId('setup-next').click();
-  await a.page.getByTestId('business-trading').click();
-  await a.page.getByTestId('setup-next').click();
-  check((await a.page.getByTestId('tax-GST').getAttribute('class')).includes('active'), 'setup: GST is selected for INR');
+  // Step 1: country (India by default) — quick picks, one line of what it sets up, "Change" for tax / currency.
+  check((await a.page.getByTestId('country-IN').getAttribute('class')).includes('active'), 'setup: India is the default country');
+  check((await a.page.getByTestId('country-summary').textContent()).includes('GST') && (await a.page.getByTestId('country-summary').textContent()).includes('INR'), 'setup: India sets GST and INR');
+  await a.page.getByTestId('country-CA').click();
+  const ca = await a.page.getByTestId('country-summary').textContent();
+  check(ca.includes('GST/HST') && ca.includes('CAD') && ca.includes('YYYY-MM-DD'), `setup: Canada sets GST/HST, CAD and its date format (${ca})`);
+  await a.page.getByTestId('country-IN').click();
+  check((await a.page.getByTestId('tax-GST').count()) === 0, 'setup: tax choices stay closed until "Change"');
+  await a.page.getByTestId('setup-change-tax').click();
+  check((await a.page.getByTestId('tax-GST').getAttribute('class')).includes('active'), 'setup: GST is selected for India');
   await a.page.getByTestId('tax-VAT').click();
   await a.page.getByTestId('setup-tax-rate').fill('5');
-  check((await a.page.getByTestId('sample-preview').count()) === 0, 'setup: no invoice on the tax step');
+  check((await a.page.getByTestId('sample-preview').count()) === 0, 'setup: no invoice on the country step');
   await a.page.getByTestId('tax-GST').click();
-  await shot(a.page, '02-setup-tax');
+  await shot(a.page, '02-setup-country');
   await a.page.getByTestId('setup-next').click();
+  // Step 2: business.
+  check((await a.page.getByTestId('company-name').inputValue()) === 'Nair Traders', 'activated; business name taken from the account');
+  await a.page.getByTestId('company-gstin').fill('27AAPFU0939F1ZV');
+  check((await a.page.getByTestId('company-state').textContent()).includes('Maharashtra'), 'GSTIN fills the state');
+  check((await a.page.locator('.business-option').count()) === 4, 'setup: four kinds of business');
+  await a.page.getByTestId('business-trading').click();
+  await a.page.getByTestId('setup-next').click();
+  // Step 3: template.
   check((await a.page.getByTestId('template-tally-pro').getAttribute('class')).includes('active'), 'setup: template step, Professional selected for GST');
+  check((await a.page.locator('.template-option').count()) === 4, 'setup: the four featured templates only');
   await a.page.getByTestId('template-modern').click();
   await a.page.getByTestId('sample-preview').locator('.doc-modern').waitFor();
   await a.page.getByTestId('template-tally-pro').click();
   await a.page.getByTestId('sample-preview').locator('.doc-tp').waitFor();
-  check(true, 'setup: business type, currency, tax name, then the template with a live sample invoice');
+  check(true, 'setup: country, business (with its kind), then the template with a live sample invoice');
   await shot(a.page, '02-setup-template');
   await a.page.getByTestId('setup-save').click();
   await a.page.getByTestId('dashboard').waitFor();
@@ -1004,6 +1018,7 @@ try {
   await b.page.goto(`${base}/app/#/settings`);
   const c = await phone();
   await c.page.goto(`${base}/app/`);
+  await c.page.getByTestId('mode-key').click();
   await c.page.getByTestId('license-key').fill(license.code);
   await c.page.getByTestId('activate').click();
   await c.page.getByTestId('activation-error').waitFor();
@@ -1018,6 +1033,7 @@ try {
   await a.page.getByTestId('confirm-ok').click();
   await a.page.getByTestId('activation').waitFor();
   check(true, 'phone signed out (place freed on the server)');
+  await c.page.getByTestId('mode-key').click();
   await c.page.getByTestId('license-key').fill(license.code);
   await c.page.getByTestId('activate').click();
   await c.page.getByTestId('setup').waitFor();
@@ -1054,11 +1070,11 @@ try {
     await c.page.getByTestId('activation').waitFor();
     check(await c.page.evaluate(() => !window.isSecureContext && typeof crypto.randomUUID !== 'function' && !crypto.subtle), 'plain http:// network address: not a secure context');
     check((await c.page.getByTestId('install-banner').textContent()).includes('https://'), 'explains that installing needs an https:// address');
+    await c.page.getByTestId('mode-key').click();
     await c.page.getByTestId('license-key').fill(lanLicense.code);
     await c.page.getByTestId('activate').click();
     await c.page.getByTestId('setup').waitFor();
     check(true, 'license activates over plain http:// (no crypto.randomUUID error)');
-    await c.page.getByTestId('setup-next').click();
     await c.page.getByTestId('setup-next').click();
     await c.page.getByTestId('setup-next').click();
     await c.page.getByTestId('setup-save').click();
@@ -1075,6 +1091,58 @@ try {
     await c.page.reload();
     await c.page.getByTestId('dashboard').waitFor();
     check(true, 'reopened without activating again (signature checked without crypto.subtle)');
+  }
+
+  console.log('Free trial of the web app (15 days, then 3 documents for good)');
+  {
+    const reg = await fetch(`${base}/api/portal/auth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Tara Shah', email: 'tara@example.com', password: 'tara-pass-123' }) });
+    check(reg.ok, 'a customer account without a license');
+    const t = await phone();
+    await t.page.goto(`${base}/app/`);
+    await t.page.getByTestId('activation').waitFor();
+    await t.page.getByTestId('login-email').fill('tara@example.com');
+    await t.page.getByTestId('login-password').fill('tara-pass-123');
+    await t.page.getByTestId('activate').click();
+    await t.page.getByTestId('setup').waitFor();
+    check(true, 'free trial starts with the account (no license key)');
+    await t.page.getByTestId('setup-next').click();
+    await t.page.getByTestId('company-name').fill('Shah Studio');
+    await t.page.getByTestId('setup-next').click();
+    await t.page.getByTestId('setup-save').click();
+    await t.page.getByTestId('dashboard').waitFor();
+    check((await t.page.getByTestId('trial-chip').textContent()).includes('15'), 'dashboard shows the trial: 15 days left');
+    // Day 16 with 2 of the 3 free documents already used (as the server keeps it for the account).
+    const { createKnex } = await import(path.join(here, '../../backend/src/db.js'));
+    const db = createKnex({ databaseUrl: '', sqliteFile: path.join(dataDir, 'docgen.sqlite') });
+    await db('clients').where({ email: 'tara@example.com' }).update({ web_trial_started_at: new Date(Date.now() - 16 * 86400000).toISOString(), web_free_docs_used: 2 });
+    await db.destroy();
+    await t.page.goto(`${base}/app/#/settings/license`);
+    await t.page.getByTestId('trial-check').click();
+    await t.page.getByTestId('trial-free-left').filter({ hasText: '1 of 3' }).waitFor();
+    check(true, 'after the trial: 1 of 3 free documents left');
+    await t.page.goto(`${base}/app/#/`);
+    await t.page.getByTestId('create-TAX_INVOICE').click();
+    await t.page.getByTestId('party-name').fill('Last free customer');
+    await t.page.getByTestId('item-name-0').fill('Consulting');
+    await t.page.getByTestId('item-rate-0').fill('900');
+    await t.page.getByTestId('save-doc').click();
+    await t.page.getByTestId('view').waitFor();
+    check(true, 'the last free document is saved and shown');
+    await t.page.goto(`${base}/app/#/`);
+    await t.page.getByTestId('create-TAX_INVOICE').click();
+    await t.page.getByTestId('party-name').fill('One more customer');
+    await t.page.getByTestId('item-name-0').fill('Consulting');
+    await t.page.getByTestId('item-rate-0').fill('900');
+    await t.page.getByTestId('save-doc').click();
+    await t.page.getByTestId('trial-ended').waitFor();
+    check(true, 'a 4th document is refused: the app asks for a license');
+    check((await t.page.getByTestId('activation').textContent()).split('free documents are used').length === 2, 'the message is shown once');
+    await t.page.reload();
+    await t.page.getByTestId('trial-ended').waitFor();
+    check(true, 'still locked after reopening (documents are kept)');
+    const used = await fetch(`${base}/api/app/trial/document`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: 'x' }) });
+    check(used.status >= 400, 'the server does not count documents without a valid trial token');
+    await t.context.close();
   }
 
   console.log(`\nAll ${passed} mobile checks passed.`);

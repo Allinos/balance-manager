@@ -19,6 +19,9 @@ import { nowIso, parseJson } from '../db.js';
 import { ApiError } from '../lib/http.js';
 
 /** Current version of the partnership terms (frontend: PartnerTerms page). Partners accept it again when it changes. */
+/** A payment's value in paise (INR): what it was bought for in rupees, whatever currency the customer paid in. */
+const inrValue = (payment) => Number(payment.inr_paise ?? payment.amount_paise ?? 0);
+
 export const PARTNER_TERMS_VERSION = '2026-10';
 export const PARTNER_STATUSES = ['pending', 'approved', 'rejected', 'suspended', 'terminated'];
 export const COMMISSION_STATUSES = ['pending', 'approved', 'paid', 'reversed'];
@@ -144,9 +147,9 @@ export async function createCommission(db, payment) {
     partner_id: partner.id,
     payment_id: payment.id,
     client_id: payment.client_id,
-    base_paise: payment.amount_paise,
+    base_paise: inrValue(payment),
     rate: partner.commission_rate,
-    amount_paise: commissionPaise(payment.amount_paise, partner.commission_rate),
+    amount_paise: commissionPaise(inrValue(payment), partner.commission_rate),
     status: 'pending',
     created_at: ts,
     updated_at: ts,
@@ -205,7 +208,7 @@ export async function partnerStats(db, partnerId, { days = 30 } = {}) {
     db('partner_clicks').where({ partner_id: partnerId }).sum({ n: 'clicks' }).first(),
     db('partner_clicks').where({ partner_id: partnerId }).where('day', '>=', from).select('day', 'clicks'),
     db('clients').where({ partner_id: partnerId }).select('id', 'created_at', 'partner_at'),
-    db('payments').where({ partner_id: partnerId }).whereIn('status', ['paid', 'refunded']).select('id', 'client_id', 'amount_paise', 'status', 'paid_at'),
+    db('payments').where({ partner_id: partnerId }).whereIn('status', ['paid', 'refunded']).select('id', 'client_id', 'inr_paise as amount_paise', 'status', 'paid_at'),
     db('partner_commissions').where({ partner_id: partnerId }).select('status', 'amount_paise', 'reversed_after_payout', 'created_at'),
   ]);
   const paid = payments.filter((p) => p.status === 'paid');

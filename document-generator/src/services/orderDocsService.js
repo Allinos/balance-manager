@@ -1,6 +1,6 @@
 import { call } from './api.js';
 
-/** Saved Order Documents (letters, certificates, notices, agreements), newest first. */
+/** Saved Other Documents (letters, certificates, notices, agreements), newest first. */
 export const listOrderDocs = (filter = {}) => call('order_docs_list', { filter });
 export const getOrderDoc = async (id) => {
   const d = await call('order_doc_get', { id: Number(id) });

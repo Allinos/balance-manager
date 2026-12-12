@@ -42,6 +42,15 @@ export function AppDataProvider({ children }) {
     return next;
   }, []);
 
+  // After the trial a new document uses one of the free documents: re-read the license status.
+  useEffect(() => {
+    const onSaved = () => {
+      if (state.license && !state.license.licensed && state.license.mode !== 'trial') setLicense().catch(() => {});
+    };
+    window.addEventListener('docgen:document-saved', onSaved);
+    return () => window.removeEventListener('docgen:document-saved', onSaved);
+  }, [state.license, setLicense]);
+
   return (
     <AppDataContext.Provider value={{ ...state, reload, updateSettings, setCompany, setDocSettings, setLicense }}>
       {children}

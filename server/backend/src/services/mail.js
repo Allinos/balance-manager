@@ -9,6 +9,7 @@ import nodemailer from 'nodemailer';
 import { config } from '../config.js';
 import { passwordFingerprint, signPurposeToken } from '../lib/security.js';
 import { availableDownloads } from './downloads.js';
+import { minorUnits } from './pricing.js';
 
 /** Messages "sent" during tests. */
 export const outbox = [];
@@ -90,7 +91,7 @@ export async function sendMail({ to, subject, paragraphs, button, buttons = butt
   return true;
 }
 
-const money = (paise, currency) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: currency || 'INR' }).format(paise / 100);
+const money = (paise, currency) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: currency || 'INR' }).format(paise / minorUnits(currency || 'INR'));
 const day = (iso) => new Date(iso).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 
 /**

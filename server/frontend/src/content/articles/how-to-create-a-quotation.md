@@ -103,7 +103,7 @@ When the customer accepts, the quotation turns into a sales order or a proforma 
 
 You can make a quotation in Word or Excel, and many small businesses start that way. The problems show up after the first few dozen: duplicate quote numbers, formulas that break, and no easy way to find what you quoted a customer last March. Dedicated software keeps numbering, totals and tax consistent and lets you convert an accepted quote into an invoice in one step.
 
-DocGen, for example, is an offline desktop app for Windows, macOS and Linux that makes quotations, estimates and invoices with automatic numbering and GST or VAT calculation; you can [try it free for 30 days](/free-download). For a wider comparison, see the [top 10 free quotation generation tools](/articles/top-10-free-quotation-generation-tools).
+DocGen, for example, is an offline desktop app for Windows, macOS and Linux that makes quotations, estimates and invoices with automatic numbering and GST or VAT calculation; you can [try it free for 15 days](/free-download). For a wider comparison, see the [top 10 free quotation generation tools](/articles/top-10-free-quotation-generation-tools).
 
 ## A short worked example
 

@@ -4,7 +4,7 @@ import { useAppData } from '../../hooks/useAppData.jsx';
 const SHOW_LICENSE_DAYS = 30;
 
 /**
- * Thin line with the remaining days: of the 30-day period, or of the license
+ * Thin line with the remaining days: of the 15-day trial (then the free documents left), or of the license
  * once it has 30 days or fewer left (amber). Nothing else.
  */
 export default function TrialLine() {
@@ -23,9 +23,22 @@ export default function TrialLine() {
       </div>
     );
   }
+  if (license?.mode === 'expired' && license.freeDocsLeft > 0) {
+    const n = license.freeDocsLeft;
+    return (
+      <div className="trial-line license-ending" title={`Trial ended: ${n} free ${n === 1 ? 'document' : 'documents'} left. Activate for unlimited documents.`} data-testid="free-line">
+        <span className="trial-line-bar">
+          <span style={{ width: `${Math.min(100, (n / (license.freeDocsLimit || 3)) * 100)}%` }} />
+        </span>
+        <span className="trial-line-days">
+          {n} {n === 1 ? 'Doc' : 'Docs'}
+        </span>
+      </div>
+    );
+  }
   if (license?.mode !== 'trial') return null;
   const left = Math.max(0, license.trialDaysLeft);
-  const pct = Math.min(100, (left / (license.trialDays || 30)) * 100);
+  const pct = Math.min(100, (left / (license.trialDays || 15)) * 100);
   return (
     <div className="trial-line" title={`${left} ${left === 1 ? 'day' : 'days'} remaining`} data-testid="trial-line">
       <span className="trial-line-bar">

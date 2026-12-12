@@ -18,7 +18,7 @@ import { StatusSheet } from '../components/docs.jsx';
 import { isCancelled, useApp, useDocumentActions } from '../data.jsx';
 import { canShareFiles, documentPdf, saveFile } from '../lib/pdf.js';
 import { bridge, native, nativeFile } from '../lib/native.js';
-import { sendWhatsAppReminder } from '../lib/notify.js';
+import { phoneDigits, sendWhatsAppReminder } from '../lib/notify.js';
 import { BILL_PAYMENT } from '@desktop/services/billPayment.js';
 import { escposBytes, paperOf, printThermal, receiptHtml, receiptLines, toBase64 } from '@desktop/services/thermal.js';
 import { dec, toFixed } from '@desktop/utils/decimal.js';
@@ -84,7 +84,7 @@ function ContactSheet({ doc, onClose }) {
         <a className={`btn ${phone ? '' : 'disabled'}`} href={phone ? `tel:${phone}` : undefined}>
           <Icon name="phone" size={18} /> Call
         </a>
-        <a className={`btn ${wa.length >= 8 ? '' : 'disabled'}`} href={wa.length >= 8 ? `https://wa.me/${wa.length === 10 ? `91${wa}` : wa}` : undefined} target="_blank" rel="noreferrer" data-testid="contact-whatsapp">
+        <a className={`btn ${wa.length >= 8 ? '' : 'disabled'}`} href={wa.length >= 8 ? `https://wa.me/${phoneDigits(doc.party_phone)}` : undefined} target="_blank" rel="noreferrer" data-testid="contact-whatsapp">
           <Icon name="message" size={18} /> WhatsApp
         </a>
         <a className={`btn ${doc.party_email ? '' : 'disabled'}`} href={doc.party_email ? `mailto:${doc.party_email}?subject=${encodeURIComponent(doc.document_number)}` : undefined}>

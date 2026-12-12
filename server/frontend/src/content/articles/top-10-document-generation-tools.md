@@ -34,7 +34,7 @@ We looked for tools that a business with 1 to 50 people could realistically adop
 | Microsoft Word templates | Letters, contracts, mail merge | Windows, macOS, web, mobile | Web version free; desktop needs Microsoft 365 | Yes (desktop) |
 | Canva | Branded, design-led documents | Web, desktop, mobile | Free plan | No |
 | Zoho Invoice | Quotes and invoices with online payment | Web, mobile | Free | No |
-| DocGen | Offline invoices, quotations, challans, letters | Windows, macOS, Linux, Android, mobile web | 30-day trial (desktop); free plan (Android) | Yes |
+| DocGen | Offline invoices, quotations, challans, letters | Windows, macOS, Linux, Android, mobile web | 15-day trial (desktop); free plan (Android) | Yes |
 
 ## 1. PandaDoc
 
@@ -119,14 +119,14 @@ We looked for tools that a business with 1 to 50 people could realistically adop
 
 ## 10. DocGen
 
-[DocGen](/) is desktop software from reynrel.in for Windows, macOS and Linux that creates GST/VAT invoices, quotations, estimates, proforma invoices, orders, delivery challans, credit and debit notes, receipts and work orders from ten built-in templates. It works fully offline and keeps data on your computer. A mobile web app uses the same license, and the separate Android app has a free plan. Its "Order Documents" library adds nearly 100 business and HR letters, notices and agreements.
+[DocGen](/) is desktop software from reynrel.in for Windows, macOS and Linux that creates GST/VAT invoices, quotations, estimates, proforma invoices, orders, delivery challans, credit and debit notes, receipts and work orders from ten built-in templates. It works fully offline and keeps data on your computer. A mobile web app uses the same license, and the separate Android app has a free plan. Its "Other Documents" library adds nearly 100 business and HR letters, notices and agreements.
 
 **Who it suits:** traders, contractors and service businesses that want proper business documents without monthly subscriptions or dependence on the internet.
 
-- **Pros:** offline; GST calculations (CGST/SGST/IGST, HSN summary) plus VAT and sales-tax modes; saved customers and products; automatic numbering; payment tracking and a customer ledger with WhatsApp/SMS reminders; a 30-day desktop trial and a pay-once license for a fixed period.
+- **Pros:** offline; GST calculations (CGST/SGST/IGST, HSN summary) plus VAT and sales-tax modes; saved customers and products; automatic numbering; payment tracking and a customer ledger with WhatsApp/SMS reminders; a 15-day desktop trial and a pay-once license for a fixed period.
 - **Cons:** desktop-first, so there is no browser-based team workspace; fewer integrations than cloud tools (no CRM connectors or developer API); no built-in e-signature; it is billing software, not a full accounting package.
 
-You can [download DocGen](/free-download) and try it for 30 days.
+You can [download DocGen](/free-download) and try it for 15 days.
 
 ## Which one should you pick?
 

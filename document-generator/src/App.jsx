@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AppDataProvider, useAppData } from './hooks/useAppData.jsx';
 import { UiProvider, useConfirm } from './hooks/useUi.jsx';
 import { RouterProvider, matchPath, setLeaveConfirm, useRouter } from './router/router.jsx';
@@ -17,7 +17,7 @@ import PartyLedgerPage from './features/parties/PartyLedgerPage.jsx';
 import OrderDocsPage from './features/orderdocs/OrderDocsPage.jsx';
 import OrderDocEditor from './features/orderdocs/OrderDocEditor.jsx';
 import AdManager from './features/ads/AdManager.jsx';
-import ActivationRequired from './features/license/ActivationRequired.jsx';
+import ActivationRequired, { FreeDocsNotice } from './features/license/ActivationRequired.jsx';
 import { useServerSync } from './hooks/useServerSync.js';
 import { useKeyboardNav } from './hooks/useKeyboardNav.js';
 
@@ -81,6 +81,22 @@ function Shell() {
   useTheme(settings?.theme);
   useKeyboardNav();
   useServerSync(!loading && !!settings?.setupComplete);
+  const [noticeDone, setNoticeDone] = useState(false);
+  // The last free document stays open after it is saved: the app asks for a license when the next new document
+  // is refused, or at the next start — not the moment the 3rd document is saved.
+  const [keepOpen, setKeepOpen] = useState(false);
+  const lastFree = useRef(false);
+  lastFree.current = license?.mode === 'expired' && license?.freeDocsLeft === 1;
+  useEffect(() => {
+    const onSaved = () => lastFree.current && setKeepOpen(true);
+    const onRefused = () => setKeepOpen(false);
+    window.addEventListener('docgen:document-saved', onSaved);
+    window.addEventListener('docgen:free-limit', onRefused);
+    return () => {
+      window.removeEventListener('docgen:document-saved', onSaved);
+      window.removeEventListener('docgen:free-limit', onRefused);
+    };
+  }, []);
 
   useEffect(() => {
     setLeaveConfirm((message) =>
@@ -101,11 +117,14 @@ function Shell() {
     );
   }
   if (!settings.setupComplete) return <SetupWizard />;
-  const locked = license?.mode === 'expired';
+  // After the trial: free documents left → a notice that can be closed; none left → activation needed.
+  const expired = license?.mode === 'expired';
+  const locked = expired && !(license.freeDocsLeft > 0) && !keepOpen;
+  // Ads wait until the free-documents notice is closed (never two popups at once).
   return (
     <AppLayout>
       <Routes />
-      {locked ? <ActivationRequired /> : <AdManager />}
+      {locked ? <ActivationRequired /> : expired && license.freeDocsLeft > 0 && !noticeDone ? <FreeDocsNotice onClose={() => setNoticeDone(true)} /> : <AdManager />}
     </AppLayout>
   );
 }

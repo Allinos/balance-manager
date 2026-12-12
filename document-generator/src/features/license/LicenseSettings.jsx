@@ -53,12 +53,20 @@ export default function LicenseSettings() {
         <Icon name={license.licensed ? 'shield' : 'calendar'} size={20} />
         <div>
           <strong>
-            {license.licensed ? 'DocGen is activated' : license.mode === 'trial' ? `Not activated — ${license.trialDaysLeft} days remaining` : 'Not activated'}
+            {license.licensed
+              ? 'DocGen is activated'
+              : license.mode === 'trial'
+                ? `Not activated — ${license.trialDaysLeft} days remaining`
+                : license.freeDocsLeft > 0
+                  ? `Not activated — ${license.freeDocsLeft} free ${license.freeDocsLeft === 1 ? 'document' : 'documents'} left`
+                  : 'Not activated'}
           </strong>
           <div className="muted small">
             {license.licensed
               ? `${l.planName || 'License'} · ${l.expiresAt ? `valid until ${date(l.expiresAt)}` : 'lifetime'}`
-              : `The 30-day period ${license.mode === 'trial' ? 'ends' : 'ended'} on ${date(license.trialEndsAt)}`}
+              : license.mode === 'trial'
+                ? `The ${license.trialDays}-day free trial ends on ${date(license.trialEndsAt)}. After it, ${license.freeDocsLimit} more documents can be created for free.`
+                : `The ${license.trialDays}-day free trial ended on ${date(license.trialEndsAt)} · ${license.freeDocsUsed || 0} of ${license.freeDocsLimit} free documents used`}
           </div>
         </div>
       </div>

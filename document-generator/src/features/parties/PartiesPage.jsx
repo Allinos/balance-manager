@@ -140,7 +140,7 @@ export function PartyModuleSwitches() {
         toast.success(`Customers & Vendors ${next ? 'switched on — find them in the sidebar' : 'switched off. Your saved records are kept.'}`);
       } else if (id === 'orderdocs') {
         await updateSettings({ [ORDER_DOCS_FEATURE.setting]: next });
-        toast.success(next ? 'Advanced Order Documents switched on — open Order Documents in the sidebar' : 'Order Documents switched off. Documents you made are kept.');
+        toast.success(next ? 'Other Documents switched on — open Other Documents in the sidebar' : 'Other Documents switched off. Documents you made are kept.');
       } else {
         await updateSettings({ [LEDGER_FEATURE.setting]: next });
         toast.success(next ? 'Payment & Ledger switched on' : 'Payment & Ledger switched off. Payments already recorded are kept.');
@@ -153,7 +153,7 @@ export function PartyModuleSwitches() {
   const cards = [
     { feature: PARTY_FEATURE, on: partiesOn, link: partiesOn && { to: '/parties/all', label: 'Open Customers & Vendors →', testId: 'open-parties' } },
     { feature: LEDGER_FEATURE, on: ledgerIsOn },
-    { feature: ORDER_DOCS_FEATURE, on: orderDocsIsOn, link: orderDocsIsOn && { to: '/orderdocs', label: 'Open Order Documents →', testId: 'open-orderdocs' } },
+    { feature: ORDER_DOCS_FEATURE, on: orderDocsIsOn, link: orderDocsIsOn && { to: '/orderdocs', label: 'Open Other Documents →', testId: 'open-orderdocs' } },
   ];
   return (
     <div className="module-cards">
@@ -207,7 +207,7 @@ export function PartyModulesPage() {
         <PartyModuleSwitches />
       </div>
       {on.length === 0 && <p className="muted small center">Customers & Vendors is off. Documents still remember the customers and vendors you type in.</p>}
-      {!orderDocsOn(settings) && <p className="muted small center">Need HR letters, forwarding letters or agreements? Switch on <strong>Advanced Order Documents</strong>.</p>}
+      {!orderDocsOn(settings) && <p className="muted small center">Need HR letters, forwarding letters or agreements? Switch on <strong>Other Documents</strong>.</p>}
     </div>
   );
 }

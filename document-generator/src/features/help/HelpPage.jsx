@@ -89,7 +89,7 @@ const GUIDES = [
 const FAQ = [
   ['Does DocGen need the internet?', 'No. Everything works offline. The internet is used only to activate, to check your license occasionally and to fetch help videos and announcements.'],
   ['Is my business data uploaded?', 'Never. Documents, customers, products and files stay in the data file on this computer.'],
-  ['What happens after 30 days?', 'The green line in the sidebar shows the days remaining. After 30 days, log in with your account or enter a license to continue. Your documents are never deleted.'],
+  ['What happens after the 15-day trial?', 'The green line in the sidebar shows the days remaining. After 15 days you can still create 3 more documents for free (deleting one does not give it back). Then log in with your account or enter a license to continue. Your documents are never deleted.'],
   ['How do I change the invoice number series?', 'Settings → Numbering. Each document type has its own prefix and next number.'],
   ['Can I edit an issued invoice?', 'Yes, but DocGen warns you first. For accounting correctness, prefer cancelling and re-issuing, or a credit/debit note.'],
 ];

@@ -116,7 +116,7 @@ There is a longer list in [common invoice mistakes](/articles/common-invoice-mis
 
 ## Doing it in software
 
-A spreadsheet works until it doesn't. Billing software that validates the GSTIN, reads the state from it, and picks CGST/SGST or IGST automatically removes most of the errors above. DocGen does this in its desktop app and works fully offline, which suits shops with patchy internet; there is a [30-day free trial](/free-download). If you are still comparing options, see [best GST billing software in India](/articles/best-gst-billing-software-india).
+A spreadsheet works until it doesn't. Billing software that validates the GSTIN, reads the state from it, and picks CGST/SGST or IGST automatically removes most of the errors above. DocGen does this in its desktop app and works fully offline, which suits shops with patchy internet; there is a [15-day free trial](/free-download). If you are still comparing options, see [best GST billing software in India](/articles/best-gst-billing-software-india).
 
 ## Frequently asked questions
 
